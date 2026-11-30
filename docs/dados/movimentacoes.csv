@@ -1,13 +1,30 @@
 Data;Item;Tipo_Movimento;Motivo;Quantidade;Registrado_Por
+2026-10-01;Álcool etílico 70%;entrada;abertura;8;admin.demo
+2026-10-01;Álcool etílico 96%;entrada;abertura;2;admin.demo
+2026-10-01;Lugol;entrada;abertura;5;admin.demo
+2026-10-01;Azul de metileno 1%;entrada;abertura;3;admin.demo
+2026-10-01;Soro fisiológico 0,9% 500 mL;entrada;abertura;4;admin.demo
+2026-10-01;Lâmina para microscopia;entrada;abertura;1;admin.demo
+2026-10-01;Lamínula 24x24;entrada;abertura;3;admin.demo
+2026-10-01;Hematoxilina;entrada;abertura;1;admin.demo
+2026-10-01;Luvas de procedimento M;entrada;abertura;7;admin.demo
+2026-10-01;Béquer 250 mL;entrada;abertura;3;admin.demo
+2026-10-01;Proveta 100 mL;entrada;abertura;3;admin.demo
+2026-10-01;Erlenmeyer 500 mL;entrada;abertura;3;admin.demo
+2026-10-01;Pipeta volumétrica 10 mL;entrada;abertura;6;admin.demo
+2026-10-01;Microscópio binocular;entrada;abertura;1;admin.demo
+2026-10-01;Balança analítica;entrada;abertura;1;admin.demo
+2026-10-01;Banho-maria;entrada;abertura;1;admin.demo
+2026-10-01;pHmetro de bancada;entrada;abertura;1;admin.demo
 2026-10-27;Álcool etílico 70%;entrada;compra;10;admin.demo
-2026-10-29;Álcool etílico 70%;saída;consumo;-2;usuario.demo1
+2026-10-29;Álcool etílico 70%;saída;consumo;2;usuario.demo1
 2026-11-02;Lâmina para microscopia;entrada;compra;5;admin.demo
-2026-11-04;Lâmina para microscopia;saída;consumo;-2;usuario.demo2
-2026-11-05;Lugol;saída;consumo;-3;usuario.demo1
+2026-11-04;Lâmina para microscopia;saída;consumo;2;usuario.demo2
+2026-11-05;Lugol;saída;consumo;3;usuario.demo1
 2026-11-08;Soro fisiológico 0,9% 500 mL;entrada;compra;12;admin.demo
-2026-11-10;Soro fisiológico 0,9% 500 mL;saída;consumo;-10;usuario.demo2
-2026-11-12;Luvas de procedimento M;saída;consumo;-2;usuario.demo1
-2026-11-14;Álcool etílico 96%;saída;perda/descarte;-1;usuario.demo2
-2026-11-18;Azul de metileno 1%;saída;consumo;-1;usuario.demo1
+2026-11-10;Soro fisiológico 0,9% 500 mL;saída;consumo;10;usuario.demo2
+2026-11-12;Luvas de procedimento M;saída;consumo;2;usuario.demo1
+2026-11-14;Álcool etílico 96%;saída;perda/descarte;1;usuario.demo2
+2026-11-18;Azul de metileno 1%;saída;consumo;1;usuario.demo1
 2026-11-20;Béquer 250 mL;entrada;compra;6;admin.demo
-2026-11-24;Béquer 250 mL;saída;perda/descarte;-1;usuario.demo2
+2026-11-24;Béquer 250 mL;saída;perda/descarte;1;usuario.demo2
