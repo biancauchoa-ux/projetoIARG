@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
 
 export default function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const router = useRouter();
+  const pathname = usePathname();
   const [pronto, setPronto] = useState(false);
   const [email, setEmail] = useState("");
 
@@ -59,6 +61,25 @@ export default function AppLayout({
               <span>Laboratório de ensino · dados fictícios</span>
             </div>
           </div>
+
+          <nav className="app-nav" aria-label="Seções do sistema">
+            <Link
+              href="/"
+              className={pathname === "/" ? "app-nav-link is-active" : "app-nav-link"}
+            >
+              Itens
+            </Link>
+            <Link
+              href="/relatorios"
+              className={
+                pathname === "/relatorios"
+                  ? "app-nav-link is-active"
+                  : "app-nav-link"
+              }
+            >
+              Relatórios
+            </Link>
+          </nav>
 
           <div className="app-user">
             <span className="user-email" title={email}>

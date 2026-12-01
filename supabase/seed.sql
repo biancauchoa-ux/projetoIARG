@@ -28,6 +28,31 @@ from (values
 ) as v(nome, tipo, marca, unidade, estoque_minimo, validade, localizacao, codigo)
 where not exists (select 1 from public.itens i where i.nome = v.nome);
 
+-- ---------- Valores unitários (somente administrador vê) ----------
+insert into public.itens_valores (item_id, valor_unitario)
+select i.id, v.valor_unitario::numeric
+from (values
+  ('Álcool etílico 70%', 18.50),
+  ('Álcool etílico 96%', 21.00),
+  ('Lugol', 42.00),
+  ('Azul de metileno 1%', 27.90),
+  ('Soro fisiológico 0,9% 500 mL', 9.80),
+  ('Lâmina para microscopia', 12.00),
+  ('Lamínula 24x24', 24.00),
+  ('Hematoxilina', 88.00),
+  ('Luvas de procedimento M', 32.00),
+  ('Béquer 250 mL', 22.00),
+  ('Proveta 100 mL', 35.00),
+  ('Erlenmeyer 500 mL', 48.00),
+  ('Pipeta volumétrica 10 mL', 29.00),
+  ('Microscópio binocular', 1850.00),
+  ('Balança analítica', 3200.00),
+  ('Banho-maria', 1100.00),
+  ('pHmetro de bancada', 780.00)
+) as v(nome, valor_unitario)
+join public.itens i on i.nome = v.nome
+on conflict (item_id) do nothing;
+
 -- ---------- Movimentações (abertura + 12 movimentos) ----------
 insert into public.movimentacoes (item_id, tipo, motivo, quantidade, data, registrado_por)
 select i.id, v.tipo, v.motivo, v.quantidade::numeric, v.data::date,
