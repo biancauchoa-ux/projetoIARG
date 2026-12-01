@@ -2,19 +2,24 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UsuarioAutenticado } from '../types';
-import { USUARIOS_DEMO } from '../lib/dados-ficticios';
+import { SENHAS_DEMO, USUARIOS_DEMO } from '../lib/dados-ficticios';
+
+interface ResultadoLogin {
+  ok: boolean;
+  erro?: string;
+}
 
 interface AuthContextType {
   usuario: UsuarioAutenticado | null;
   carregando: boolean;
-  login: (email: string, papel?: 'admin' | 'usuario') => boolean;
+  login: (email: string, senha: string) => ResultadoLogin;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
   usuario: null,
   carregando: true,
-  login: () => false,
+  login: () => ({ ok: false, erro: 'Autenticação indisponível.' }),
   logout: () => {},
 });
 
@@ -35,25 +40,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCarregando(false);
   }, []);
 
-  const login = (email: string, papel?: 'admin' | 'usuario'): boolean => {
-    // Procura na lista demo ou cria sessão com o papel selecionado
-    const usuarioEncontrado = USUARIOS_DEMO.find(u => u.email.toLowerCase() === email.toLowerCase());
-    
-    let novoUsuario: UsuarioAutenticado;
-    if (usuarioEncontrado) {
-      novoUsuario = usuarioEncontrado;
-    } else {
-      novoUsuario = {
-        id: `user-${Date.now()}`,
-        email,
-        nome: papel === 'admin' ? 'Administrador' : 'Técnico / Usuário Comum',
-        papel: papel || 'usuario',
+  const login = (email: string, senha: string): ResultadoLogin => {
+    const emailNormalizado = email.trim().toLowerCase();
+    const usuarioEncontrado = USUARIOS_DEMO.find(
+      (u) => u.email.toLowerCase() === emailNormalizado
+    );
+
+    if (!usuarioEncontrado || SENHAS_DEMO[emailNormalizado] !== senha) {
+      return {
+        ok: false,
+        erro: 'E-mail ou senha inválidos. Use um dos acessos de demonstração.',
       };
     }
 
-    setUsuario(novoUsuario);
-    localStorage.setItem('lab_usuario_sessao', JSON.stringify(novoUsuario));
-    return true;
+    setUsuario(usuarioEncontrado);
+    localStorage.setItem('lab_usuario_sessao', JSON.stringify(usuarioEncontrado));
+    return { ok: true };
   };
 
   const logout = () => {

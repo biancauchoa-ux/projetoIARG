@@ -31,18 +31,18 @@ npm start
 
 ## Acessos de demonstração
 
-A tela de login oferece botões de acesso rápido:
+A autenticação é local e usa credenciais fictícias. A tela de login também oferece botões de acesso rápido:
 
-| Perfil | E-mail | O que visualiza |
-|---|---|---|
-| Administrador | `admin@laboratorio.edu.br` | Lista completa, incluindo valores unitários e valor total do estoque |
-| Usuário comum | `tecnico@laboratorio.edu.br` | Lista sem qualquer informação financeira |
+| Perfil | E-mail | Senha | O que visualiza |
+|---|---|---|---|
+| Administrador | `admin@laboratorio.edu.br` | `admin123` | Lista completa, incluindo valores unitários e valor total do estoque |
+| Usuário comum | `tecnico@laboratorio.edu.br` | `tecnico123` | Lista sem qualquer informação financeira |
 
-Também é possível entrar digitando qualquer e-mail e escolhendo o perfil desejado. A sessão fica salva no navegador e o botão **Sair** encerra o acesso.
+A sessão fica salva no navegador e o botão **Sair** encerra o acesso. Esta autenticação é apenas para a demonstração didática; a integração com o Supabase Auth ainda precisa ser configurada.
 
 ## Dados fictícios
 
-A demonstração carrega 17 itens sintéticos (9 insumos, 4 vidrarias e 4 equipamentos), definidos em `src/lib/dados-ficticios.ts`. Cinco itens aparecem com estoque baixo, conforme a especificação do MVP em `docs/especificacao-mvp.md`.
+A demonstração carrega 17 itens sintéticos (9 insumos, 4 vidrarias e 4 equipamentos), definidos em `src/lib/dados-ficticios.ts`. Cinco itens aparecem com estoque baixo, conforme a especificação do MVP em `docs/especificacao-mvp.md`. O alerta de estoque baixo vale para insumos e vidrarias; equipamentos têm controle próprio de disponibilidade e não entram nesse alerta.
 
 ## Variáveis de ambiente (Supabase)
 
@@ -51,6 +51,7 @@ Copie `.env.example` para `.env.local` e preencha as credenciais do projeto Supa
 ## Verificações
 
 - `npm run build` compila a aplicação e valida os tipos TypeScript.
+- `npm run typecheck` valida somente os tipos, sem gerar build.
 - O projeto ainda não possui suíte de testes automatizados; a conferência da demonstração é manual, no navegador.
 
 ## Documentação

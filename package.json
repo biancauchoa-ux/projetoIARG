@@ -1,16 +1,12 @@
 {
-  "name": "trabalho_ia",
+  "name": "inventario-laboratorio-ensino",
   "version": "1.0.0",
-  "description": "Projeto de Inteligência Artificial para a área da saúde.",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs"
-  },
+  "description": "Aplicativo didático de inventário para laboratório de ensino universitário.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "typecheck": "tsc --noEmit"
   },
   "repository": {
     "type": "git",

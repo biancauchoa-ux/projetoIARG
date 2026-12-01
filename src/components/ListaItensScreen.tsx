@@ -4,6 +4,8 @@ import React, { useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { ITENS_INICIAIS } from '../lib/dados-ficticios';
 import { estaEmEstoqueBaixo } from '../lib/estoque';
+import { formatarMoeda } from '../lib/formatacao';
+import { ItemTipo } from '../types';
 import {
   Search,
   AlertTriangle,
@@ -15,13 +17,43 @@ import {
   Lock
 } from 'lucide-react';
 
+const ESTILO_TIPO: Record<ItemTipo, string> = {
+  insumo: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  vidraria: 'bg-blue-50 text-blue-700 border border-blue-200',
+  equipamento: 'bg-purple-50 text-purple-700 border border-purple-200',
+};
+
+function BotaoFiltro({
+  ativo,
+  onClick,
+  children,
+}: {
+  ativo: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`px-3 py-1.5 rounded-md transition-colors ${
+        ativo
+          ? 'bg-white text-slate-800 shadow-sm font-semibold'
+          : 'text-slate-600 hover:text-slate-900'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function ListaItensScreen() {
   const { usuario } = useAuth();
   const [busca, setBusca] = useState('');
-  const [tipoFiltro, setTipoFiltro] = useState<string>('todos');
+  const [tipoFiltro, setTipoFiltro] = useState<ItemTipo | 'todos'>('todos');
   const [apenasEstoqueBaixo, setApenasEstoqueBaixo] = useState(false);
 
-  const eAdmin = usuario?.papel === 'admin';
+  const ehAdmin = usuario?.papel === 'admin';
 
   // Filtra itens com base na busca textual, tipo e estoque baixo
   const itensFiltrados = useMemo(() => {
@@ -90,9 +122,9 @@ export function ListaItensScreen() {
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Patrimônio / Valor</p>
-            {eAdmin ? (
+            {ehAdmin ? (
               <p className="text-2xl font-bold text-emerald-700 mt-1">
-                R$ {valorTotalEstoque.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                {formatarMoeda(valorTotalEstoque)}
               </p>
             ) : (
               <div className="flex items-center gap-1.5 mt-2 text-slate-400 text-xs font-medium">
@@ -125,42 +157,21 @@ export function ListaItensScreen() {
         {/* Filtros por Tipo e Situação */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => setTipoFiltro('todos')}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                tipoFiltro === 'todos' ? 'bg-white text-slate-800 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
+            <BotaoFiltro ativo={tipoFiltro === 'todos'} onClick={() => setTipoFiltro('todos')}>
               Todos ({totalItens})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTipoFiltro('insumo')}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                tipoFiltro === 'insumo' ? 'bg-white text-slate-800 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
+            </BotaoFiltro>
+            <BotaoFiltro ativo={tipoFiltro === 'insumo'} onClick={() => setTipoFiltro('insumo')}>
               Insumos
-            </button>
-            <button
-              type="button"
-              onClick={() => setTipoFiltro('vidraria')}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                tipoFiltro === 'vidraria' ? 'bg-white text-slate-800 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
+            </BotaoFiltro>
+            <BotaoFiltro ativo={tipoFiltro === 'vidraria'} onClick={() => setTipoFiltro('vidraria')}>
               Vidrarias
-            </button>
-            <button
-              type="button"
+            </BotaoFiltro>
+            <BotaoFiltro
+              ativo={tipoFiltro === 'equipamento'}
               onClick={() => setTipoFiltro('equipamento')}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                tipoFiltro === 'equipamento' ? 'bg-white text-slate-800 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'
-              }`}
             >
               Equipamentos
-            </button>
+            </BotaoFiltro>
           </div>
 
           <button
@@ -191,14 +202,14 @@ export function ListaItensScreen() {
                 <th scope="col" className="px-4 py-3.5 text-center">Saldo Atual</th>
                 <th scope="col" className="px-4 py-3.5 text-center">Est. Mínimo</th>
                 <th scope="col" className="px-4 py-3.5 text-center">Situação</th>
-                {eAdmin && <th scope="col" className="px-4 py-3.5 text-right">Valor Un.</th>}
-                {eAdmin && <th scope="col" className="px-4 py-3.5 text-right">Total Est.</th>}
+                {ehAdmin && <th scope="col" className="px-4 py-3.5 text-right">Valor Un.</th>}
+                {ehAdmin && <th scope="col" className="px-4 py-3.5 text-right">Total Est.</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {itensFiltrados.length === 0 ? (
                 <tr>
-                  <td colSpan={eAdmin ? 9 : 7} className="px-6 py-8 text-center text-slate-500">
+                  <td colSpan={ehAdmin ? 9 : 7} className="px-6 py-8 text-center text-slate-500">
                     Nenhum item encontrado com os critérios de busca selecionados.
                   </td>
                 </tr>
@@ -233,13 +244,7 @@ export function ListaItensScreen() {
 
                       <td className="px-4 py-3.5">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${
-                            item.tipo === 'insumo'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : item.tipo === 'vidraria'
-                              ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                              : 'bg-purple-50 text-purple-700 border border-purple-200'
-                          }`}
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${ESTILO_TIPO[item.tipo]}`}
                         >
                           {item.tipo}
                         </span>
@@ -282,15 +287,15 @@ export function ListaItensScreen() {
                         )}
                       </td>
 
-                      {eAdmin && (
+                      {ehAdmin && (
                         <td className="px-4 py-3.5 text-right font-medium text-slate-700 text-xs">
-                          R$ {item.valor_unitario.toFixed(2).replace('.', ',')}
+                          {formatarMoeda(item.valor_unitario)}
                         </td>
                       )}
 
-                      {eAdmin && (
+                      {ehAdmin && (
                         <td className="px-4 py-3.5 text-right font-bold text-slate-900 text-xs">
-                          R$ {(saldo * item.valor_unitario).toFixed(2).replace('.', ',')}
+                          {formatarMoeda(saldo * item.valor_unitario)}
                         </td>
                       )}
                     </tr>

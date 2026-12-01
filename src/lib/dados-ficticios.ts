@@ -15,6 +15,12 @@ export const USUARIOS_DEMO: UsuarioAutenticado[] = [
   },
 ];
 
+// Senhas fictícias usadas apenas na demonstração local. Não são segredos reais.
+export const SENHAS_DEMO: Record<string, string> = {
+  'admin@laboratorio.edu.br': 'admin123',
+  'tecnico@laboratorio.edu.br': 'tecnico123',
+};
+
 export const ITENS_INICIAIS: Item[] = [
   {
     id: 'item-01',
