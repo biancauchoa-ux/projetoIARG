@@ -498,8 +498,9 @@ export default function RelatoriosPage() {
 
             {relatorio === "baixo" ? (
               <p className="report-note">
-                {baixos.length} item(ns) com saldo no mínimo ou abaixo. Itens sem
-                estoque mínimo cadastrado não entram neste alerta.
+                {baixos.length} item(ns) com saldo no mínimo ou abaixo, incluindo
+                os zerados. Item sem estoque mínimo só entra no alerta quando o
+                saldo chega a zero.
               </p>
             ) : null}
 
