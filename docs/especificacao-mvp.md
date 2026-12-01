@@ -64,7 +64,7 @@ O escopo fechado contempla três pilares essenciais integrados a um módulo fina
      - `consumo`: utilizado em aula prática ou ensaio.
      - `perda/descarte`: quebra, contaminação ou descarte.
    - **Regra de ouro:** o saldo é calculado dinamicamente ($\text{Saldo} = \sum \text{Entradas} - \sum \text{Saídas}$). É estritamente bloqueada qualquer saída com quantidade superior ao saldo disponível.
-   - Alerta visual para itens com saldo menor ou igual ao estoque mínimo.
+   - Alerta visual para itens com saldo menor ou igual ao estoque mínimo. Esse alerta vale para insumos e vidrarias; nos equipamentos, o estoque mínimo representa a disponibilidade necessária em uso, não um ponto de reposição, e saldo zero continua indicado como esgotado.
 
 3. **Manutenção e Calibração de Equipamentos:**
    - Vinculado exclusivamente aos itens do tipo *Equipamento*.
