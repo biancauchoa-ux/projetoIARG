@@ -1,0 +1,21 @@
+# Dependências e artefatos de build
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Variáveis locais (nunca versionar)
+.env
+.env.local
+.env*.local
+
+# Sistema operacional e editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
