@@ -53,6 +53,18 @@ from (values
 join public.itens i on i.nome = v.nome
 on conflict (item_id) do nothing;
 
+-- ---------- Ajuste de base já semeada ----------
+-- Precisa vir antes do insert: em bases antigas a abertura da Hematoxilina
+-- estava em 1, e o insert só reconhece a movimentação já existente com 2.
+update public.movimentacoes m
+set quantidade = 2
+from public.itens i
+where i.id = m.item_id
+  and i.nome = 'Hematoxilina'
+  and m.tipo = 'entrada'
+  and m.motivo = 'abertura'
+  and m.quantidade = 1;
+
 -- ---------- Movimentações (abertura + 12 movimentos) ----------
 insert into public.movimentacoes (item_id, tipo, motivo, quantidade, data, registrado_por)
 select i.id, v.tipo, v.motivo, v.quantidade::numeric, v.data::date,
@@ -70,7 +82,7 @@ from (values
   ('Soro fisiológico 0,9% 500 mL', 'entrada', 'abertura', 4, '2026-10-01', 'admin.demo'),
   ('Lâmina para microscopia', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
   ('Lamínula 24x24', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
-  ('Hematoxilina', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
+  ('Hematoxilina', 'entrada', 'abertura', 2, '2026-10-01', 'admin.demo'),
   ('Luvas de procedimento M', 'entrada', 'abertura', 7, '2026-10-01', 'admin.demo'),
   ('Béquer 250 mL', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
   ('Proveta 100 mL', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),

@@ -23,7 +23,7 @@
 | **Soro fisiológico 0,9% 500 mL** | Insumo | **6** | 9,80 | R$ 58,80 | **Estoque Baixo** |
 | **Lâmina para microscopia** | Insumo | 4 | 12,00 | R$ 48,00 | Normal |
 | **Lamínula 24x24** | Insumo | 3 | 24,00 | R$ 72,00 | Normal |
-| **Hematoxilina** | Insumo | 1 | 88,00 | R$ 88,00 | Normal |
+| **Hematoxilina** | Insumo | 2 | 88,00 | R$ 176,00 | Normal |
 | **Luvas de procedimento M** | Insumo | **5** | 32,00 | R$ 160,00 | **Estoque Baixo** |
 | **Béquer 250 mL** | Vidraria | 8 | 22,00 | R$ 176,00 | Normal |
 | **Proveta 100 mL** | Vidraria | 3 | 35,00 | R$ 105,00 | Normal |
@@ -33,14 +33,14 @@
 | **Balança analítica** | Equipamento | 1 | 3.200,00 | R$ 3.200,00 | Normal (Aviso 60 dias) |
 | **Banho-maria** | Equipamento | 1 | 1.100,00 | R$ 1.100,00 | Normal (Calibração Vencida) |
 | **pHmetro de bancada** | Equipamento | 1 | 780,00 | R$ 780,00 | Normal |
-| **TOTAL GERAL** | — | **58 un** | — | **R$ 8.412,60** | **5 itens críticos** |
+| **TOTAL GERAL** | — | **65 un** | — | **R$ 8.500,60** | **5 itens críticos** |
 
 ### Distribuição Financeira por Categoria de Item
 
-- **Insumos Químicos e Descartáveis (9 itens):** R$ 883,60 (10,5%)
-- **Vidrarias de Laboratório (4 itens):** R$ 599,00 (7,1%)
-- **Equipamentos e Instrumentos (4 itens):** R$ 6.930,00 (82,4%)
-- **Patrimônio Total Imobilizado/Disponível:** **R$ 8.412,60**
+- **Insumos Químicos e Descartáveis (9 itens):** R$ 971,60 (11,4%)
+- **Vidrarias de Laboratório (4 itens):** R$ 599,00 (7,0%)
+- **Equipamentos e Instrumentos (4 itens):** R$ 6.930,00 (81,5%)
+- **Patrimônio Total Imobilizado/Disponível:** **R$ 8.500,60**
 
 ---
 
@@ -76,13 +76,13 @@ Demonstrativo das saídas realizadas nas aulas práticas e incidentes laboratori
 +-------------------------------------------------------------+
 |               RESUMO GERENCIAL DO LABORATÓRIO               |
 +-------------------------------------------------------------+
-| Valor Total do Estoque Atual:                    R$ 8.412,60|
+| Valor Total do Estoque Atual:                    R$ 8.500,60|
 | Custo de Insumos Consumidos no Período:            R$ 376,90|
 | Custo de Perdas e Avarias Segregadas:               R$ 43,00|
 | Custo Operacional Total do Período:                R$ 419,90|
 |                                                             |
 | Índice de Perdas sobre a Movimentação:                 10,2%|
-| Alerta Financeiro: R$ 381,60 em itens com estoque crítico   |
+| Alerta Financeiro: R$ 379,60 em itens com estoque crítico   |
 +-------------------------------------------------------------+
 ```
 
