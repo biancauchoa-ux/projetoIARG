@@ -67,6 +67,20 @@ as $$
   );
 $$;
 
+-- Devolve os nomes de quem registrou os movimentos, sem abrir a tabela
+-- de perfis inteira para todos os usuários.
+create or replace function public.nomes_usuarios(p_ids uuid[])
+returns table (id uuid, nome text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.id, p.nome
+  from public.perfis p
+  where p.id = any(p_ids);
+$$;
+
 -- ---------- Itens ----------
 
 create table if not exists public.itens (
@@ -105,6 +119,81 @@ create index if not exists movimentacoes_item_idx
   on public.movimentacoes (item_id);
 create index if not exists movimentacoes_data_idx
   on public.movimentacoes (data);
+
+-- Motivo precisa combinar com o tipo do movimento.
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'movimentacoes_motivo_check'
+      and conrelid = 'public.movimentacoes'::regclass
+  ) then
+    alter table public.movimentacoes
+      add constraint movimentacoes_motivo_check check (
+        (tipo = 'entrada' and motivo in ('compra', 'abertura'))
+        or (tipo = 'saida' and motivo in ('consumo', 'perda/descarte'))
+      );
+  end if;
+end $$;
+
+-- Bloqueia saída maior que o saldo, inclusive em acessos simultâneos.
+-- A função roda como dona do esquema para conseguir travar a linha do item
+-- e somar todos os movimentos, sem depender das permissões de quem grava.
+create or replace function public.validar_saida()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_saldo numeric;
+begin
+  -- Cargas feitas pelo SQL Editor (como o seed.sql) não têm usuário
+  -- autenticado. A aplicação sempre grava com auth.uid(), e a RLS continua
+  -- valendo para ela, então essas cargas de confiança não são bloqueadas.
+  if auth.uid() is null then
+    return new;
+  end if;
+
+  if new.tipo <> 'saida' or new.cancelado then
+    return new;
+  end if;
+
+  -- Serializa as saídas do mesmo item para o saldo não ficar defasado.
+  perform 1
+  from public.itens
+  where id = new.item_id
+  for update;
+
+  select coalesce(
+    sum(
+      case
+        when m.tipo = 'entrada' then m.quantidade
+        else -m.quantidade
+      end
+    ),
+    0
+  )
+  into v_saldo
+  from public.movimentacoes m
+  where m.item_id = new.item_id
+    and m.cancelado = false;
+
+  if new.quantidade > v_saldo then
+    raise exception
+      'Saída de % maior que o saldo disponível (%).',
+      new.quantidade, v_saldo
+      using errcode = '23514';
+  end if;
+
+  return new;
+end $$;
+
+drop trigger if exists antes_de_registrar_saida on public.movimentacoes;
+create trigger antes_de_registrar_saida
+before insert on public.movimentacoes
+for each row execute function public.validar_saida();
 
 -- ---------- Calibração e manutenção ----------
 
@@ -240,3 +329,5 @@ grant select, insert, update on public.manutencoes to authenticated;
 grant select, update on public.perfis to authenticated;
 grant select on public.itens_com_saldo to authenticated;
 grant execute on function public.e_admin() to authenticated;
+revoke all on function public.nomes_usuarios(uuid[]) from public;
+grant execute on function public.nomes_usuarios(uuid[]) to authenticated;
