@@ -21,7 +21,7 @@ Aplicativo web em **Next.js + Supabase** para o inventário do laboratório de e
 
 No **SQL Editor** do Supabase, execute nesta ordem:
 
-1. `supabase/schema.sql` — tabelas, saldo calculado e segurança (RLS).
+1. `supabase/schema.sql` — tabelas, saldo calculado, próxima calibração dos equipamentos e segurança (RLS).
 2. `supabase/seed.sql` — 17 itens, 29 movimentações e 4 calibrações/manutenções fictícias.
 
 Depois, crie as contas de demonstração em **Authentication > Users**:

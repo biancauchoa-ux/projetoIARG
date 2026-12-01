@@ -388,7 +388,7 @@ a {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -592,6 +592,150 @@ a {
   border: 1px solid #fecaca;
 }
 
+.status-vencida {
+  background: #fef2f2;
+  color: var(--danger);
+  border: 1px solid #fecaca;
+}
+
+.status-aviso {
+  background: #fff1e6;
+  color: var(--accent);
+  border: 1px solid #fed7aa;
+}
+
+/* ---------- Calibrações ---------- */
+
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-head h2 {
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.3rem;
+}
+
+.panel-head .muted {
+  max-width: 74ch;
+  line-height: 1.55;
+  font-size: 0.9rem;
+}
+
+.panel > .alert {
+  margin: 1.25rem;
+}
+
+.calib-grupos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.calib-grupo {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.calib-grupo header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 0.95rem;
+  border-bottom: 1px solid var(--line);
+  background: #f7faf9;
+}
+
+.calib-grupo header h3 {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.calib-grupo header span {
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.calib-grupo-vencida header {
+  background: #fef3f2;
+  color: var(--danger);
+  border-bottom-color: #fecaca;
+}
+
+.calib-grupo-aviso header {
+  background: var(--warn-bg);
+  color: var(--accent);
+  border-bottom-color: var(--warn-line);
+}
+
+.calib-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calib-item {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.8rem 0.95rem;
+  border-bottom: 1px solid #eef3f1;
+}
+
+.calib-item:last-child {
+  border-bottom: 0;
+}
+
+.calib-ident {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.calib-nome {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.calib-meta,
+.calib-datas {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.calib-vazio {
+  padding: 1.1rem 0.95rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.calib-tudo-em-dia,
+.calib-sem-registro {
+  grid-column: 1 / -1;
+}
+
+.calib-sem-registro {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.calib-cell {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+
 .panel-footer {
   display: flex;
   justify-content: space-between;
@@ -648,6 +792,12 @@ a {
   }
 
   .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  .calib-grupos {
     grid-template-columns: 1fr;
   }
 }
