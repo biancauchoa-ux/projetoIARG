@@ -7,7 +7,7 @@ Issues e especificações deste repositório vivem como GitHub Issues em `bianca
 - **Criar uma issue**: `gh issue create --title "..." --body "..."`. Use heredoc para corpos multilinha.
 - **Ler uma issue**: `gh issue view <número> --json number,title,body,labels,comments`.
 - **Listar issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` com os filtros apropriados de `--label` e `--state`.
-- **Transformar uma issue em sub-issue de outra**: `gh issue create --parent <pai> ...`, ou depois `gh issue edit <pai> --add-sub-issue <filha>` (`gh` 2.94+). Em versões mais antigas: `gh api --method POST repos/<owner>/<repo>/issues/<pai>/sub_issues -F sub_issue_id=<id-do-banco-da-filha>`. Sem sub-issues, coloque `Part of #<pai>` no topo do corpo da filha.
+- **Transformar uma issue em sub-issue de outra**: `gh issue create --parent <pai> ...`, ou depois `gh issue edit <pai> --add-sub-issue <filha>` (`gh` 2.94+). Em versões mais antigas: `gh api --method POST repos/<owner>/<repo>/issues/<pai>/sub_issues -F sub_issue_id=<id-do-banco-da-filha>` (id do banco de dados, como em **Bloqueio** abaixo). Sem sub-issues, coloque `Part of #<pai>` no topo do corpo da filha.
 - **Bloqueio**: use as dependências nativas de issues do GitHub, a representação canônica e visível na interface. Adicione uma aresta com `gh issue create --blocked-by <n>,<n> ...` ou `gh issue edit <filha> --add-blocked-by <bloqueadora>` (`gh` 2.94+). Em versões mais antigas: `gh api --method POST repos/<owner>/<repo>/issues/<filha>/dependencies/blocked_by -F issue_id=<id-do-banco-da-bloqueadora>`, em que o id é o **id numérico do banco** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`), não o `#número` nem o `node_id`. Onde dependências não estiverem disponíveis, use uma linha `Blocked by: #<n>, #<n>` no topo do corpo da filha. Um ticket está desbloqueado quando todos os bloqueadores estão fechados.
 - **Contar bloqueadores abertos**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` (somente bloqueadores abertos; 0 significa iniciável). `gh issue view <n> --json blockedBy` também lista bloqueadores fechados, então filtre: `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`.
 - **Comentar em uma issue**: `gh issue comment <número> --body "..."`.
@@ -18,11 +18,11 @@ O repositório é inferido de `git remote -v`; o `gh` faz isso automaticamente q
 
 Registre issues apenas no repositório do próprio usuário. Nunca registre em `mattpocock/skills` (o repositório de origem das skills), a menos que o usuário seja dono dele. Em um fork, o `gh` pode apontar para o repositório pai (upstream); antes da primeira criação de issue da sessão, confira o destino com `gh repo view --json nameWithOwner` e confirme com o usuário se não for o repositório dele.
 
-## Pull requests como superfície de triagem
+## Pull requests as a triage surface
 
-**PRs como superfície de solicitação: não.** _(Mude para `sim` se este repositório tratar PRs externos como pedidos de funcionalidade; a skill `/triage` lê esta opção.)_
+**PRs as a request surface: no.** _(Defina como `yes` se este repositório tratar PRs externos como pedidos de funcionalidade; a skill `/triage` lê esta flag.)_
 
-Quando estiver em `sim`, PRs passam pelos mesmos rótulos e estados que as issues, usando os equivalentes `gh pr`:
+Quando definido como `yes`, PRs passam pelos mesmos rótulos e estados que as issues, usando os equivalentes `gh pr`:
 
 - **Ler um PR**: `gh pr view <número>`, depois `gh pr view <número> --comments` (fora de um TTY, `--comments` imprime apenas os comentários, não o corpo) e `gh pr diff <número>` para o diff.
 - **Listar PRs externos para triagem**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not) | {number, title, author: .user.login, author_association, labels: [.labels[].name]}'`.

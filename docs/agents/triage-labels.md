@@ -10,4 +10,6 @@ As skills falam em termos de cinco papéis canônicos de triagem. Este arquivo m
 | `ready-for-human`           | `ready-for-human`       | Exige implementação por uma pessoa |
 | `wontfix`                   | `wontfix`               | Não será tratada |
 
-Quando uma skill mencionar um papel (por exemplo, "aplique o rótulo de triagem pronto para agente autônomo"), use o texto correspondente da tabela.
+Quando uma skill mencionar um papel (por exemplo, "fully specified, ready for an AFK agent"), use o texto correspondente da tabela.
+
+Edite a coluna "Rótulo no nosso tracker" para corresponder ao vocabulário que você realmente usa.
