@@ -38,6 +38,22 @@ function formatarData(data: string | null) {
   return `${dia}/${mes}/${ano}`;
 }
 
+type SituacaoEstoque = "ok" | "baixo" | "esgotado";
+
+function situacaoEstoque(item: Item): SituacaoEstoque {
+  const saldo = Number(item.saldo);
+  const minimo = Number(item.estoque_minimo);
+  if (saldo <= 0) return "esgotado";
+  if (saldo <= minimo) return "baixo";
+  return "ok";
+}
+
+const rotuloSituacao: Record<SituacaoEstoque, string> = {
+  ok: "Em dia",
+  baixo: "Estoque baixo",
+  esgotado: "Esgotado",
+};
+
 export default function ItensPage() {
   const [itens, setItens] = useState<Item[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -90,7 +106,7 @@ export default function ItensPage() {
 
   const resumo = useMemo(() => {
     const baixos = itens.filter(
-      (item) => Number(item.saldo) <= Number(item.estoque_minimo),
+      (item) => situacaoEstoque(item) !== "ok",
     ).length;
     const equipamentos = itens.filter(
       (item) => item.tipo === "equipamento",
@@ -213,7 +229,7 @@ export default function ItensPage() {
                 {filtrados.map((item) => {
                   const saldo = Number(item.saldo);
                   const minimo = Number(item.estoque_minimo);
-                  const baixo = saldo <= minimo;
+                  const situacao = situacaoEstoque(item);
 
                   return (
                     <tr key={item.id}>
@@ -237,10 +253,8 @@ export default function ItensPage() {
                       <td className="muted">{item.localizacao ?? "—"}</td>
                       <td className="muted">{formatarData(item.validade)}</td>
                       <td>
-                        <span
-                          className={`status ${baixo ? "status-baixo" : "status-ok"}`}
-                        >
-                          {baixo ? "Estoque baixo" : "Em dia"}
+                        <span className={`status status-${situacao}`}>
+                          {rotuloSituacao[situacao]}
                         </span>
                       </td>
                     </tr>

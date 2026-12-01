@@ -31,6 +31,8 @@ Depois, crie as contas de demonstração em **Authentication > Users**:
 
 O esquema promove `admin@example.com` a administrador. Se a conta for criada depois, execute novamente o trecho de promoção em `schema.sql`.
 
+Em **Authentication > Sign In / Providers**, desligue **Allow new users to sign up**. As contas são criadas apenas pelo administrador, conforme a especificação.
+
 ### Verificações
 
 - Tipos: `npx tsc --noEmit`

@@ -177,26 +177,36 @@ create policy "itens: leitura autenticada"
   on public.itens for select to authenticated
   using (true);
 
+-- Somente o administrador cadastra e edita itens (spec, seção 3).
 drop policy if exists "itens: insercao autenticada" on public.itens;
-create policy "itens: insercao autenticada"
+drop policy if exists "itens: admin insere" on public.itens;
+create policy "itens: admin insere"
   on public.itens for insert to authenticated
-  with check (true);
+  with check (public.e_admin());
 
 drop policy if exists "itens: atualizacao autenticada" on public.itens;
-create policy "itens: atualizacao autenticada"
+drop policy if exists "itens: admin atualiza" on public.itens;
+create policy "itens: admin atualiza"
   on public.itens for update to authenticated
-  using (true)
-  with check (true);
+  using (public.e_admin())
+  with check (public.e_admin());
 
 drop policy if exists "movimentacoes: leitura autenticada" on public.movimentacoes;
 create policy "movimentacoes: leitura autenticada"
   on public.movimentacoes for select to authenticated
   using (true);
 
+-- Administrador registra entradas; o operador registra apenas saídas em seu nome.
 drop policy if exists "movimentacoes: insercao autenticada" on public.movimentacoes;
-create policy "movimentacoes: insercao autenticada"
+drop policy if exists "movimentacoes: admin insere" on public.movimentacoes;
+create policy "movimentacoes: admin insere"
   on public.movimentacoes for insert to authenticated
-  with check (true);
+  with check (public.e_admin());
+
+drop policy if exists "movimentacoes: operador registra saida" on public.movimentacoes;
+create policy "movimentacoes: operador registra saida"
+  on public.movimentacoes for insert to authenticated
+  with check (tipo = 'saida' and registrado_por = auth.uid());
 
 drop policy if exists "movimentacoes: admin cancela" on public.movimentacoes;
 create policy "movimentacoes: admin cancela"
@@ -210,9 +220,10 @@ create policy "manutencoes: leitura autenticada"
   using (true);
 
 drop policy if exists "manutencoes: insercao autenticada" on public.manutencoes;
-create policy "manutencoes: insercao autenticada"
+drop policy if exists "manutencoes: admin insere" on public.manutencoes;
+create policy "manutencoes: admin insere"
   on public.manutencoes for insert to authenticated
-  with check (true);
+  with check (public.e_admin());
 
 drop policy if exists "manutencoes: admin atualiza" on public.manutencoes;
 create policy "manutencoes: admin atualiza"
