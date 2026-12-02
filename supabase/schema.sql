@@ -159,8 +159,18 @@ declare
 begin
   -- A carga inicial (seed) marca a sessão explicitamente. Qualquer outra
   -- escrita, inclusive pela chave service_role, passa pela validação.
+  -- O seed.sql ativa este mesmo marcador com
+  -- set_config('app.seed', 'true', true) dentro da transação.
   if coalesce(current_setting('app.seed', true), '') = 'true' then
     return new;
+  end if;
+
+  -- O autor é imutável: cancelar ou corrigir não pode reescrever quem
+  -- registrou o movimento.
+  if tg_op = 'UPDATE' and new.registrado_por is distinct from old.registrado_por then
+    raise exception
+      'O autor do movimento não pode ser alterado.'
+      using errcode = '23514';
   end if;
 
   -- No UPDATE, a versão antiga da linha é substituída pela nova e não pode

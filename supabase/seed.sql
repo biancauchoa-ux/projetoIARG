@@ -5,6 +5,7 @@ begin;
 
 -- Marca esta carga fictícia como confiável para a trava de saldo. O gatilho
 -- ignora a validação apenas quando este marcador está ativo na transação.
+-- Mesmo nome usado em schema.sql; mantenha o marcador restrito ao seed.
 select set_config('app.seed', 'true', true);
 
 -- ---------- Itens ----------
@@ -45,15 +46,20 @@ where i.id = m.item_id
   and m.quantidade = 1;
 
 -- ---------- Movimentações (abertura + 12 movimentos) ----------
-insert into public.movimentacoes (item_id, tipo, motivo, quantidade, data, registrado_por)
-select i.id, v.tipo, v.motivo, v.quantidade::numeric, v.data::date,
-       case v.quem
-         when 'admin.demo' then (select id from auth.users where email = 'admin@example.com')
-         when 'usuario.demo1' then (select id from auth.users where email = 'usuario@example.com')
-         when 'usuario.demo2' then (select id from auth.users where email = 'usuario@example.com')
-         else null
-       end
-from (values
+-- Uma única lista alimenta o insert e o preenchimento de autores. O autor é
+-- resolvido pela conta de demonstração correspondente, não pelo motivo.
+create temporary table seed_movimentos (
+  nome text,
+  tipo text,
+  motivo text,
+  quantidade numeric,
+  data date,
+  quem text,
+  autor uuid
+) on commit drop;
+
+insert into seed_movimentos (nome, tipo, motivo, quantidade, data, quem)
+values
   ('Álcool etílico 70%', 'entrada', 'abertura', 8, '2026-10-01', 'admin.demo'),
   ('Álcool etílico 96%', 'entrada', 'abertura', 2, '2026-10-01', 'admin.demo'),
   ('Lugol', 'entrada', 'abertura', 5, '2026-10-01', 'admin.demo'),
@@ -82,36 +88,42 @@ from (values
   ('Álcool etílico 96%', 'saida', 'perda/descarte', 1, '2026-11-14', 'usuario.demo2'),
   ('Azul de metileno 1%', 'saida', 'consumo', 1, '2026-11-18', 'usuario.demo1'),
   ('Béquer 250 mL', 'entrada', 'compra', 6, '2026-11-20', 'admin.demo'),
-  ('Béquer 250 mL', 'saida', 'perda/descarte', 1, '2026-11-24', 'usuario.demo2')
-) as v(nome, tipo, motivo, quantidade, data, quem)
+  ('Béquer 250 mL', 'saida', 'perda/descarte', 1, '2026-11-24', 'usuario.demo2');
+
+update seed_movimentos v
+set autor = u.id
+from auth.users u
+where u.email = case v.quem
+  when 'admin.demo' then 'admin@example.com'
+  when 'usuario.demo1' then 'usuario@example.com'
+  when 'usuario.demo2' then 'usuario@example.com'
+  else null
+end;
+
+insert into public.movimentacoes (item_id, tipo, motivo, quantidade, data, registrado_por)
+select i.id, v.tipo, v.motivo, v.quantidade, v.data, v.autor
+from seed_movimentos v
 join public.itens i on i.nome = v.nome
 where not exists (
   select 1 from public.movimentacoes m
   where m.item_id = i.id and m.tipo = v.tipo and m.motivo = v.motivo
-    and m.quantidade = v.quantidade::numeric and m.data = v.data::date
+    and m.quantidade = v.quantidade and m.data = v.data
 );
 
--- Autores do cenário de demonstração.
--- Se as contas ainda não existiam quando os movimentos foram inseridos, o
--- bloco acima gravou registrado_por nulo. Estes updates preenchem o autor
--- quando as contas passarem a existir, sem duplicar movimentos.
--- No seed, toda abertura/compra é do administrador e toda saída é do
--- usuário comum.
+-- Se as contas ainda não existiam na primeira carga, o insert gravou
+-- registrado_por nulo. Este update preenche o autor quando as contas
+-- passarem a existir, casando a linha do seed pelo mesmo conjunto de campos.
 update public.movimentacoes m
-set registrado_por = u.id
-from auth.users u
-where u.email = 'admin@example.com'
+set registrado_por = v.autor
+from seed_movimentos v
+join public.itens i on i.nome = v.nome
+where m.item_id = i.id
+  and m.tipo = v.tipo
+  and m.motivo = v.motivo
+  and m.quantidade = v.quantidade
+  and m.data = v.data
   and m.registrado_por is null
-  and m.motivo in ('abertura', 'compra')
-  and m.data between '2026-10-01' and '2026-11-24';
-
-update public.movimentacoes m
-set registrado_por = u.id
-from auth.users u
-where u.email = 'usuario@example.com'
-  and m.registrado_por is null
-  and m.motivo in ('consumo', 'perda/descarte')
-  and m.data between '2026-10-01' and '2026-11-24';
+  and v.autor is not null;
 
 -- ---------- Calibrações e manutenções ----------
 insert into public.manutencoes (item_id, tipo, data_realizada, periodicidade_meses, observacao)

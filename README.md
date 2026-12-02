@@ -29,7 +29,7 @@ No **SQL Editor** do Supabase, execute nesta ordem:
 
 Se as contas foram criadas depois do `schema.sql`, rode `schema.sql` novamente (ele é idempotente) para promover `admin@example.com` a administrador. Se o `seed.sql` rodou antes das contas existirem, rode-o de novo: ele não duplica dados e preenche o autor dos movimentos de demonstração.
 
-Se o histórico mostrar **Usuário do sistema**, a conta não tem `nome` nos metadados. Preencha **User Metadata** com `{"nome": "..."}` e rode `schema.sql` novamente para atualizar o perfil.
+Se o histórico mostrar **Usuário do sistema**, a conta não tem `nome` nos metadados. Preencha **User Metadata** com `{"nome": "..."}` e rode `schema.sql` novamente para atualizar o perfil. Se o aviso continuar mesmo com o metadado preenchido, confirme que o `schema.sql` atualizado foi executado: a função que busca os nomes pode estar antiga.
 
 Se o banco já existia, execute `schema.sql` novamente: ele é idempotente e aplica a trava que impede qualquer movimento de deixar o saldo negativo, inclusive correções, cancelamentos e reativações.
 
@@ -44,7 +44,7 @@ Na lista de itens, clique em **Abrir ficha** para ver os dados, o saldo calculad
 - **Administrador:** registra entradas (motivo `compra`) e saídas.
 - **Usuário comum:** registra apenas saídas (`consumo` ou `perda/descarte`), sempre em seu próprio nome.
 - O saldo nunca é digitado. Ele é a soma das entradas menos as saídas válidas.
-- No app, a tela bloqueia a inclusão de uma saída maior que o saldo. No banco, a regra vale para qualquer movimento — inclusão, correção de quantidade, troca de item ou tipo, cancelamento e reativação —, inclusive em acessos simultâneos. A carga inicial do `seed.sql` é marcada como confiável; qualquer outro movimento, inclusive pela chave `service_role`, passa pela checagem.
+- No app, a tela bloqueia a inclusão de uma saída maior que o saldo. No banco, a regra vale para qualquer movimento — inclusão, correção de quantidade, troca de item ou tipo, cancelamento e reativação —, inclusive em acessos simultâneos. A carga inicial do `seed.sql` é marcada como confiável; qualquer movimento feito pelo app ou pela API, inclusive pela chave `service_role`, passa pela checagem. Escritas diretas no SQL Editor continuam sendo uma decisão de confiança de quem administra o banco.
 
 ### Verificações
 
