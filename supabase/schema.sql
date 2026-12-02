@@ -173,6 +173,17 @@ begin
       using errcode = '23514';
   end if;
 
+  -- A data do movimento e o carimbo de criação também são imutáveis.
+  if tg_op = 'UPDATE'
+     and (
+       new.data is distinct from old.data
+       or new.criado_em is distinct from old.criado_em
+     ) then
+    raise exception
+      'A data do movimento não pode ser alterada.'
+      using errcode = '23514';
+  end if;
+
   -- No UPDATE, a versão antiga da linha é substituída pela nova e não pode
   -- entrar na soma.
   if tg_op = 'UPDATE' then

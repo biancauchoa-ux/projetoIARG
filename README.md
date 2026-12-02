@@ -27,7 +27,7 @@ No **SQL Editor** do Supabase, execute nesta ordem:
    - `usuario@example.com` — `{"nome": "Usuário Demo"}` (usuário comum)
 3. `supabase/seed.sql` — 17 itens, 29 movimentações e 4 calibrações/manutenções fictícias.
 
-Se as contas foram criadas depois do `schema.sql`, rode `schema.sql` novamente (ele é idempotente) para promover `admin@example.com` a administrador. Se o `seed.sql` rodou antes das contas existirem, rode-o de novo: ele não duplica dados e preenche o autor dos movimentos de demonstração.
+Se as contas foram criadas depois do `schema.sql`, rode `schema.sql` novamente (ele é idempotente) para promover `admin@example.com` a administrador. Se o `seed.sql` rodou antes das contas existirem, rode-o de novo: ele não duplica dados e preenche o autor dos movimentos de demonstração que ainda estiverem sem autor (movimentos já corrigidos podem ficar de fora).
 
 Se o histórico mostrar **Usuário do sistema**, a conta não tem `nome` nos metadados. Preencha **User Metadata** com `{"nome": "..."}` e rode `schema.sql` novamente para atualizar o perfil. Se o aviso continuar mesmo com o metadado preenchido, confirme que o `schema.sql` atualizado foi executado: a função que busca os nomes pode estar antiga.
 
