@@ -87,6 +87,26 @@ where not exists (
     and m.quantidade = v.quantidade::numeric and m.data = v.data::date
 );
 
+-- Autores do cenário de demonstração.
+-- Se as contas ainda não existiam quando os movimentos foram inseridos, o
+-- bloco acima gravou registrado_por nulo. Estes updates preenchem o autor
+-- quando as contas passarem a existir, sem duplicar movimentos.
+-- No seed, toda abertura/compra é do administrador e toda saída é do
+-- usuário comum.
+update public.movimentacoes m
+set registrado_por = u.id
+from auth.users u
+where u.email = 'admin@example.com'
+  and m.registrado_por is null
+  and m.motivo in ('abertura', 'compra');
+
+update public.movimentacoes m
+set registrado_por = u.id
+from auth.users u
+where u.email = 'usuario@example.com'
+  and m.registrado_por is null
+  and m.motivo in ('consumo', 'perda/descarte');
+
 -- ---------- Calibrações e manutenções ----------
 insert into public.manutencoes (item_id, tipo, data_realizada, periodicidade_meses, observacao)
 select i.id, v.tipo, v.data_realizada::date, nullif(v.periodicidade, '')::integer, nullif(v.observacao, '')

@@ -27,10 +27,12 @@ security definer
 set search_path = public
 as $$
 begin
+  -- Usa apenas o nome de exibição informado nos metadados. Nunca usa o
+  -- e-mail como nome: ele seria exibido no histórico de outras pessoas.
   insert into public.perfis (id, nome, papel)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data ->> 'nome', new.email),
+    nullif(trim(new.raw_user_meta_data ->> 'nome'), ''),
     'comum'
   )
   on conflict (id) do nothing;
@@ -44,9 +46,25 @@ for each row execute function public.criar_perfil();
 
 -- Cria perfil para usuários que já existiam antes do esquema.
 insert into public.perfis (id, nome, papel)
-select u.id, u.email, 'comum'
+select u.id, nullif(trim(u.raw_user_meta_data ->> 'nome'), ''), 'comum'
 from auth.users u
 on conflict (id) do nothing;
+
+-- Bases antigas gravavam o e-mail como nome de exibição. Limpa esses
+-- valores para o histórico não expor dado pessoal.
+update public.perfis p
+set nome = null
+from auth.users u
+where u.id = p.id and p.nome = u.email;
+
+-- Preenche o nome de exibição a partir dos metadados para contas que já
+-- existiam. Útil ao reaplicar o esquema depois de ajustar o perfil no painel.
+update public.perfis p
+set nome = nullif(trim(u.raw_user_meta_data ->> 'nome'), '')
+from auth.users u
+where u.id = p.id
+  and p.nome is null
+  and nullif(trim(u.raw_user_meta_data ->> 'nome'), '') is not null;
 
 -- Promove a conta de demonstração do administrador.
 -- Rode novamente depois de criar admin@example.com no painel Authentication > Users.
@@ -65,20 +83,6 @@ as $$
     select 1 from public.perfis
     where id = auth.uid() and papel = 'admin'
   );
-$$;
-
--- Devolve os nomes de quem registrou os movimentos, sem abrir a tabela
--- de perfis inteira para todos os usuários.
-create or replace function public.nomes_usuarios(p_ids uuid[])
-returns table (id uuid, nome text)
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select p.id, p.nome
-  from public.perfis p
-  where p.id = any(p_ids);
 $$;
 
 -- ---------- Itens ----------
@@ -137,10 +141,12 @@ begin
   end if;
 end $$;
 
--- Bloqueia saída maior que o saldo, inclusive em acessos simultâneos.
--- A função roda como dona do esquema para conseguir travar a linha do item
--- e somar todos os movimentos, sem depender das permissões de quem grava.
-create or replace function public.validar_saida()
+-- Mantém a regra de ouro do projeto no banco: nenhum movimento pode deixar
+-- o saldo de um item negativo. Vale para inclusão e para alteração
+-- (cancelamento, reativação, correção de quantidade, troca de item ou tipo).
+-- A função roda como dona do esquema para travar a linha do item e somar
+-- todos os movimentos, sem depender das permissões de quem grava.
+create or replace function public.validar_movimentacao()
 returns trigger
 language plpgsql
 security definer
@@ -148,24 +154,42 @@ set search_path = public
 as $$
 declare
   v_saldo numeric;
+  v_item_id uuid;
+  v_ignorar uuid;
 begin
   -- Cargas feitas pelo SQL Editor (como o seed.sql) não têm usuário
   -- autenticado. A aplicação sempre grava com auth.uid(), e a RLS continua
-  -- valendo para ela, então essas cargas de confiança não são bloqueadas.
+  -- valendo para ela. Escritas diretas por SQL ou pela chave service_role
+  -- não passam por esta checagem.
   if auth.uid() is null then
     return new;
   end if;
 
-  if new.tipo <> 'saida' or new.cancelado then
-    return new;
+  -- No UPDATE, a versão antiga da linha é substituída pela nova e não pode
+  -- entrar na soma.
+  if tg_op = 'UPDATE' then
+    v_ignorar := old.id;
+  else
+    v_ignorar := null;
   end if;
 
-  -- Serializa as saídas do mesmo item para o saldo não ficar defasado.
-  perform 1
-  from public.itens
-  where id = new.item_id
-  for update;
+  -- Trava, em ordem fixa, os itens afetados (o novo e, se mudou, o antigo)
+  -- para dois movimentos simultâneos não calcularem o saldo com dados
+  -- defasados.
+  if tg_op = 'UPDATE' then
+    for v_item_id in
+      select distinct candidato
+      from unnest(array[old.item_id, new.item_id]) as candidato
+      where candidato is not null
+      order by candidato
+    loop
+      perform 1 from public.itens where id = v_item_id for update;
+    end loop;
+  else
+    perform 1 from public.itens where id = new.item_id for update;
+  end if;
 
+  -- Saldo do item de destino sem a linha atual, já aplicando a nova versão.
   select coalesce(
     sum(
       case
@@ -178,22 +202,82 @@ begin
   into v_saldo
   from public.movimentacoes m
   where m.item_id = new.item_id
-    and m.cancelado = false;
+    and m.cancelado = false
+    and (v_ignorar is null or m.id <> v_ignorar);
 
-  if new.quantidade > v_saldo then
+  if not new.cancelado then
+    v_saldo := v_saldo + case
+      when new.tipo = 'entrada' then new.quantidade
+      else -new.quantidade
+    end;
+  end if;
+
+  if v_saldo < 0 then
     raise exception
-      'Saída de % maior que o saldo disponível (%).',
-      new.quantidade, v_saldo
+      'O movimento deixaria o saldo do item negativo (%).',
+      v_saldo
       using errcode = '23514';
+  end if;
+
+  -- Se o movimento mudou de item, o item de origem também precisa continuar
+  -- com saldo não negativo.
+  if tg_op = 'UPDATE' and old.item_id <> new.item_id then
+    select coalesce(
+      sum(
+        case
+          when m.tipo = 'entrada' then m.quantidade
+          else -m.quantidade
+        end
+      ),
+      0
+    )
+    into v_saldo
+    from public.movimentacoes m
+    where m.item_id = old.item_id
+      and m.cancelado = false
+      and m.id <> old.id;
+
+    if v_saldo < 0 then
+      raise exception
+        'A alteração deixaria o item anterior com saldo negativo (%).',
+        v_saldo
+        using errcode = '23514';
+    end if;
   end if;
 
   return new;
 end $$;
 
 drop trigger if exists antes_de_registrar_saida on public.movimentacoes;
-create trigger antes_de_registrar_saida
-before insert on public.movimentacoes
-for each row execute function public.validar_saida();
+drop trigger if exists antes_de_registrar_movimentacao on public.movimentacoes;
+create trigger antes_de_registrar_movimentacao
+before insert or update on public.movimentacoes
+for each row execute function public.validar_movimentacao();
+
+-- Remove a função antiga, que só validava inclusões, ao reaplicar o esquema.
+drop function if exists public.validar_saida();
+
+-- Devolve apenas o nome de exibição de quem já registrou movimentos.
+-- A lista de autores é pública para usuários autenticados (eles já leem o
+-- histórico), mas o e-mail nunca é usado como nome e perfis sem movimento
+-- não são devolvidos. Fica depois da tabela de movimentações porque o corpo
+-- da função é validado na criação.
+create or replace function public.nomes_usuarios(p_ids uuid[])
+returns table (id uuid, nome text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.id, nullif(trim(p.nome), '')
+  from public.perfis p
+  where p.id = any(p_ids)
+    and exists (
+      select 1
+      from public.movimentacoes m
+      where m.registrado_por = p.id
+    );
+$$;
 
 -- ---------- Calibração e manutenção ----------
 
