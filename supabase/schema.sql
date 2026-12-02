@@ -137,7 +137,7 @@ begin
       add constraint movimentacoes_motivo_check check (
         (tipo = 'entrada' and motivo in ('compra', 'abertura'))
         or (tipo = 'saida' and motivo in ('consumo', 'perda/descarte'))
-      );
+      ) not valid;
   end if;
 end $$;
 
@@ -157,11 +157,9 @@ declare
   v_item_id uuid;
   v_ignorar uuid;
 begin
-  -- Cargas feitas pelo SQL Editor (como o seed.sql) não têm usuário
-  -- autenticado. A aplicação sempre grava com auth.uid(), e a RLS continua
-  -- valendo para ela. Escritas diretas por SQL ou pela chave service_role
-  -- não passam por esta checagem.
-  if auth.uid() is null then
+  -- A carga inicial (seed) marca a sessão explicitamente. Qualquer outra
+  -- escrita, inclusive pela chave service_role, passa pela validação.
+  if coalesce(current_setting('app.seed', true), '') = 'true' then
     return new;
   end if;
 
@@ -257,12 +255,15 @@ for each row execute function public.validar_movimentacao();
 -- Remove a função antiga, que só validava inclusões, ao reaplicar o esquema.
 drop function if exists public.validar_saida();
 
--- Devolve apenas o nome de exibição de quem já registrou movimentos.
--- A lista de autores é pública para usuários autenticados (eles já leem o
--- histórico), mas o e-mail nunca é usado como nome e perfis sem movimento
--- não são devolvidos. Fica depois da tabela de movimentações porque o corpo
--- da função é validado na criação.
-create or replace function public.nomes_usuarios(p_ids uuid[])
+-- Remove a versão antiga, que aceitava qualquer lista de UUIDs, ao
+-- reaplicar o esquema.
+drop function if exists public.nomes_usuarios(uuid[]);
+
+-- Devolve apenas o nome de exibição de quem registrou movimentos do item.
+-- O escopo é o próprio histórico que o usuário autenticado já pode ler, e o
+-- e-mail nunca é usado como nome. Fica depois da tabela de movimentações
+-- porque o corpo da função é validado na criação.
+create or replace function public.nomes_usuarios(p_item_id uuid)
 returns table (id uuid, nome text)
 language sql
 stable
@@ -271,12 +272,12 @@ set search_path = public
 as $$
   select p.id, nullif(trim(p.nome), '')
   from public.perfis p
-  where p.id = any(p_ids)
-    and exists (
-      select 1
-      from public.movimentacoes m
-      where m.registrado_por = p.id
-    );
+  where exists (
+    select 1
+    from public.movimentacoes m
+    where m.registrado_por = p.id
+      and m.item_id = p_item_id
+  );
 $$;
 
 -- ---------- Calibração e manutenção ----------
@@ -369,12 +370,13 @@ create policy "movimentacoes: leitura autenticada"
   on public.movimentacoes for select to authenticated
   using (true);
 
--- Administrador registra entradas; o operador registra apenas saídas em seu nome.
+-- Administrador registra entradas em seu próprio nome; o operador registra
+-- apenas saídas em seu nome.
 drop policy if exists "movimentacoes: insercao autenticada" on public.movimentacoes;
 drop policy if exists "movimentacoes: admin insere" on public.movimentacoes;
 create policy "movimentacoes: admin insere"
   on public.movimentacoes for insert to authenticated
-  with check (public.e_admin());
+  with check (public.e_admin() and registrado_por = auth.uid());
 
 drop policy if exists "movimentacoes: operador registra saida" on public.movimentacoes;
 create policy "movimentacoes: operador registra saida"
@@ -413,5 +415,6 @@ grant select, insert, update on public.manutencoes to authenticated;
 grant select, update on public.perfis to authenticated;
 grant select on public.itens_com_saldo to authenticated;
 grant execute on function public.e_admin() to authenticated;
-revoke all on function public.nomes_usuarios(uuid[]) from public;
-grant execute on function public.nomes_usuarios(uuid[]) to authenticated;
+revoke all on function public.validar_movimentacao() from public;
+revoke all on function public.nomes_usuarios(uuid) from public;
+grant execute on function public.nomes_usuarios(uuid) to authenticated;

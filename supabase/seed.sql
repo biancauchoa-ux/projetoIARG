@@ -3,6 +3,10 @@
 
 begin;
 
+-- Marca esta carga fictícia como confiável para a trava de saldo. O gatilho
+-- ignora a validação apenas quando este marcador está ativo na transação.
+select set_config('app.seed', 'true', true);
+
 -- ---------- Itens ----------
 insert into public.itens (nome, tipo, marca, unidade, estoque_minimo, validade, localizacao, codigo, observacao)
 select v.nome, v.tipo::public.tipo_item, v.marca, v.unidade, v.estoque_minimo::numeric,
@@ -98,14 +102,16 @@ set registrado_por = u.id
 from auth.users u
 where u.email = 'admin@example.com'
   and m.registrado_por is null
-  and m.motivo in ('abertura', 'compra');
+  and m.motivo in ('abertura', 'compra')
+  and m.data between '2026-10-01' and '2026-11-24';
 
 update public.movimentacoes m
 set registrado_por = u.id
 from auth.users u
 where u.email = 'usuario@example.com'
   and m.registrado_por is null
-  and m.motivo in ('consumo', 'perda/descarte');
+  and m.motivo in ('consumo', 'perda/descarte')
+  and m.data between '2026-10-01' and '2026-11-24';
 
 -- ---------- Calibrações e manutenções ----------
 insert into public.manutencoes (item_id, tipo, data_realizada, periodicidade_meses, observacao)

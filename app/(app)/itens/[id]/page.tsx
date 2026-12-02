@@ -149,22 +149,14 @@ export default function ItemDetalhePage() {
     setMovimentos(movimentosCarregados);
     setPapel(perfilRes.data?.papel === "admin" ? "admin" : "comum");
 
-    const ids = Array.from(
-      new Set(
-        movimentosCarregados
-          .map((movimento) => movimento.registrado_por)
-          .filter((valor): valor is string => Boolean(valor)),
-      ),
-    );
-
-    if (ids.length === 0) {
+    if (movimentosCarregados.length === 0) {
       setNomes({});
       return;
     }
 
     const { data: perfis, error: erroNomes } = await supabase.rpc(
       "nomes_usuarios",
-      { p_ids: ids },
+      { p_item_id: id },
     );
 
     if (erroNomes || !perfis) {
