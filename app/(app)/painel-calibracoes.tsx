@@ -156,7 +156,7 @@ export default function PainelCalibracoes({
                 equipamentos={vencidas}
               />
               <GrupoCalibracoes
-                titulo={`A vencer em ${JANELA_AVISO_DIAS} dias`}
+                titulo={`A vencer em até ${JANELA_AVISO_DIAS} dias`}
                 variante="aviso"
                 equipamentos={avisos}
               />

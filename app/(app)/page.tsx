@@ -131,10 +131,9 @@ export default function ItensPage() {
               ? "Banco ainda não configurado. Rode o schema e os dados fictícios no SQL Editor do Supabase."
               : `Não foi possível carregar os itens: ${resultadoItens.error.message}`,
           );
-          return;
+        } else {
+          setItens((resultadoItens.data ?? []) as Item[]);
         }
-
-        setItens((resultadoItens.data ?? []) as Item[]);
 
         if (resultadoCalibracoes.error) {
           const codigo = resultadoCalibracoes.error.code;
@@ -257,20 +256,24 @@ export default function ItensPage() {
           <span className="stat-hint">com calibração controlada</span>
         </article>
         <article
-          className={`stat-card${resumo.pendentes > 0 ? " stat-warn" : ""}`}
+          className={`stat-card${
+            !erroCalibracoes && resumo.pendentes > 0 ? " stat-warn" : ""
+          }`}
         >
           <span className="stat-label">Calibrações pendentes</span>
           <strong className="stat-value">
-            {carregando ? "—" : resumo.pendentes}
+            {carregando || erroCalibracoes ? "—" : resumo.pendentes}
           </strong>
           <span className="stat-hint">
             {carregando
               ? "vencidas e em aviso de 60 dias"
-              : `${contar(resumo.vencidas, "vencida", "vencidas")} · ${contar(
-                  resumo.emAviso,
-                  "em aviso",
-                  "em aviso",
-                )}`}
+              : erroCalibracoes
+                ? "indisponível agora"
+                : `${contar(resumo.vencidas, "vencida", "vencidas")} · ${contar(
+                    resumo.emAviso,
+                    "em aviso",
+                    "em aviso",
+                  )}`}
           </span>
         </article>
       </section>
