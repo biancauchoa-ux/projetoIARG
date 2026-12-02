@@ -46,7 +46,9 @@ function situacaoEstoque(item: Item): SituacaoEstoque {
   const saldo = Number(item.saldo);
   const minimo = Number(item.estoque_minimo);
   if (saldo <= 0) return "esgotado";
-  if (saldo <= minimo) return "baixo";
+  // Equipamentos não entram no alerta de reposição: o mínimo deles
+  // representa a disponibilidade necessária em uso, não um ponto de compra.
+  if (item.tipo !== "equipamento" && saldo <= minimo) return "baixo";
   return "ok";
 }
 
@@ -246,7 +248,7 @@ export default function ItensPage() {
         <article className="stat-card stat-warn">
           <span className="stat-label">Estoque baixo</span>
           <strong className="stat-value">{carregando ? "—" : resumo.baixos}</strong>
-          <span className="stat-hint">saldo menor ou igual ao mínimo</span>
+          <span className="stat-hint">no mínimo ou esgotados</span>
         </article>
         <article className="stat-card">
           <span className="stat-label">Equipamentos</span>

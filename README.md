@@ -24,6 +24,8 @@ No **SQL Editor** do Supabase, execute nesta ordem:
 1. `supabase/schema.sql` — tabelas, saldo calculado, próxima calibração dos equipamentos e segurança (RLS).
 2. `supabase/seed.sql` — 17 itens, 29 movimentações e 4 calibrações/manutenções fictícias.
 
+O cenário de demonstração deixa **5 itens em estoque baixo**: Álcool 96%, Lugol, Azul de metileno, Soro fisiológico e Luvas M. Equipamentos não entram no alerta de estoque baixo; saldo zero ainda aparece como esgotado.
+
 Depois, crie as contas de demonstração em **Authentication > Users**:
 
 - `admin@example.com` (administrador)
@@ -35,7 +37,7 @@ Em **Authentication > Sign In / Providers**, desligue **Allow new users to sign 
 
 ### Verificações
 
-- Tipos: `npx tsc --noEmit`
+- Tipos: `npm run typecheck`
 - Build de produção: `npm run build`
 
 Ainda não há testes automatizados nem CI neste projeto.

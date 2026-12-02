@@ -86,6 +86,32 @@ create table if not exists public.itens (
 
 create index if not exists itens_nome_idx on public.itens (lower(nome));
 
+-- ---------- Valores (privados ao administrador) ----------
+
+create table if not exists public.itens_valores (
+  item_id uuid primary key references public.itens(id) on delete cascade,
+  valor_unitario numeric(12, 2) not null check (valor_unitario >= 0),
+  atualizado_em timestamptz not null default now()
+);
+
+alter table public.itens_valores enable row level security;
+
+drop policy if exists "valores: admin le" on public.itens_valores;
+create policy "valores: admin le"
+  on public.itens_valores for select to authenticated
+  using (public.e_admin());
+
+drop policy if exists "valores: admin insere" on public.itens_valores;
+create policy "valores: admin insere"
+  on public.itens_valores for insert to authenticated
+  with check (public.e_admin());
+
+drop policy if exists "valores: admin atualiza" on public.itens_valores;
+create policy "valores: admin atualiza"
+  on public.itens_valores for update to authenticated
+  using (public.e_admin())
+  with check (public.e_admin());
+
 -- ---------- Movimentações ----------
 
 create table if not exists public.movimentacoes (
@@ -288,6 +314,7 @@ create policy "manutencoes: admin atualiza"
 
 grant usage on schema public to authenticated;
 grant select, insert, update on public.itens to authenticated;
+grant select, insert, update on public.itens_valores to authenticated;
 grant select, insert, update on public.movimentacoes to authenticated;
 grant select, insert, update on public.manutencoes to authenticated;
 grant select, update on public.perfis to authenticated;
