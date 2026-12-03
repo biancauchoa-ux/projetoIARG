@@ -21,7 +21,7 @@ Aplicativo web em **Next.js + Supabase** para o inventário do laboratório de e
 
 No **SQL Editor** do Supabase, execute nesta ordem:
 
-1. `supabase/schema.sql` — tabelas, saldo calculado, proteção contra saldo negativo e segurança (RLS).
+1. `supabase/schema.sql` — tabelas, saldo calculado, trava contra saldo negativo, próxima calibração dos equipamentos e segurança (RLS).
 2. Crie as contas de demonstração em **Authentication > Users**, informando o nome de exibição em **User Metadata**:
    - `admin@example.com` — `{"nome": "Administrador Demo"}` (administrador)
    - `usuario@example.com` — `{"nome": "Usuário Demo"}` (usuário comum)

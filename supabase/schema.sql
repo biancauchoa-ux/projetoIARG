@@ -104,6 +104,32 @@ create table if not exists public.itens (
 
 create index if not exists itens_nome_idx on public.itens (lower(nome));
 
+-- ---------- Valores (privados ao administrador) ----------
+
+create table if not exists public.itens_valores (
+  item_id uuid primary key references public.itens(id) on delete cascade,
+  valor_unitario numeric(12, 2) not null check (valor_unitario >= 0),
+  atualizado_em timestamptz not null default now()
+);
+
+alter table public.itens_valores enable row level security;
+
+drop policy if exists "valores: admin le" on public.itens_valores;
+create policy "valores: admin le"
+  on public.itens_valores for select to authenticated
+  using (public.e_admin());
+
+drop policy if exists "valores: admin insere" on public.itens_valores;
+create policy "valores: admin insere"
+  on public.itens_valores for insert to authenticated
+  with check (public.e_admin());
+
+drop policy if exists "valores: admin atualiza" on public.itens_valores;
+create policy "valores: admin atualiza"
+  on public.itens_valores for update to authenticated
+  using (public.e_admin())
+  with check (public.e_admin());
+
 -- ---------- Movimentações ----------
 
 create table if not exists public.movimentacoes (
@@ -303,6 +329,7 @@ $$;
 
 -- ---------- Calibração e manutenção ----------
 
+-- A próxima data não é gravada: é calculada na visão equipamentos_calibracao.
 create table if not exists public.manutencoes (
   id uuid primary key default gen_random_uuid(),
   item_id uuid not null references public.itens(id),
@@ -317,6 +344,28 @@ create table if not exists public.manutencoes (
 
 create index if not exists manutencoes_item_idx
   on public.manutencoes (item_id);
+
+-- Calibração e manutenção existem apenas para equipamentos (spec, seção 4).
+create or replace function public.validar_manutencao_de_equipamento()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.itens
+    where id = new.item_id and tipo = 'equipamento'
+  ) then
+    raise exception 'Só equipamentos podem ter calibração ou manutenção registrada.';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists manutencoes_somente_equipamento on public.manutencoes;
+create trigger manutencoes_somente_equipamento
+before insert or update on public.manutencoes
+for each row execute function public.validar_manutencao_de_equipamento();
 
 -- ---------- Saldo calculado ----------
 
@@ -348,6 +397,36 @@ select
 from public.itens i
 left join public.movimentacoes m on m.item_id = i.id
 group by i.id;
+
+-- ---------- Calibração calculada ----------
+
+-- Próxima calibração = última calibração realizada + periodicidade em meses.
+-- A visão lista somente equipamentos; a situação (vencida, em aviso ou em dia)
+-- é classificada no aplicativo, com a janela de aviso de 60 dias.
+create or replace view public.equipamentos_calibracao
+with (security_invoker = true)
+as
+select
+  i.id as item_id,
+  i.nome,
+  i.marca,
+  i.codigo,
+  i.localizacao,
+  i.ativo,
+  c.data_realizada as ultima_calibracao,
+  c.periodicidade_meses,
+  (c.data_realizada + make_interval(months => c.periodicidade_meses))::date
+    as proxima_calibracao
+from public.itens i
+left join lateral (
+  select m.data_realizada, m.periodicidade_meses
+  from public.manutencoes m
+  where m.item_id = i.id
+    and m.tipo = 'calibracao'
+  order by m.data_realizada desc
+  limit 1
+) c on true
+where i.tipo = 'equipamento';
 
 -- ---------- Segurança (RLS) ----------
 
@@ -431,10 +510,12 @@ create policy "manutencoes: admin atualiza"
 
 grant usage on schema public to authenticated;
 grant select, insert, update on public.itens to authenticated;
+grant select, insert, update on public.itens_valores to authenticated;
 grant select, insert, update on public.movimentacoes to authenticated;
 grant select, insert, update on public.manutencoes to authenticated;
 grant select, update on public.perfis to authenticated;
 grant select on public.itens_com_saldo to authenticated;
+grant select on public.equipamentos_calibracao to authenticated;
 grant execute on function public.e_admin() to authenticated;
 revoke all on function public.validar_movimentacao() from public;
 revoke all on function public.nomes_usuarios(uuid) from public;

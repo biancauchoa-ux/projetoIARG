@@ -4,6 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase/client";
 import {
+  diasAteProxima,
+  rotuloSituacaoCalibracao,
+  situacaoCalibracao,
+  type EquipamentoCalibracao,
+} from "@/lib/calibracao";
+import {
   formatarData,
   normalizar,
   rotuloSituacao,
@@ -11,6 +17,7 @@ import {
   situacaoEstoque,
   type ItemTipo,
 } from "@/lib/estoque";
+import PainelCalibracoes from "./painel-calibracoes";
 
 type Tipo = ItemTipo;
 
@@ -28,10 +35,50 @@ type Item = {
   saldo: number | string;
 };
 
+function contar(valor: number, singular: string, plural: string) {
+  return `${valor} ${valor === 1 ? singular : plural}`;
+}
+
+function CelulaCalibracao({
+  equipamento,
+  indisponivel,
+}: {
+  equipamento: EquipamentoCalibracao | undefined;
+  indisponivel: boolean;
+}) {
+  if (indisponivel) return <span className="muted">—</span>;
+
+  if (!equipamento?.proxima_calibracao) {
+    return <span className="muted">Sem registro</span>;
+  }
+
+  const situacao = situacaoCalibracao(equipamento.proxima_calibracao);
+  const dias = diasAteProxima(equipamento.proxima_calibracao);
+  const descricao =
+    dias < 0
+      ? `Vencida há ${Math.abs(dias)} dias`
+      : dias === 0
+        ? "Vence hoje"
+        : `Vence em ${dias} dias`;
+
+  return (
+    <div className="calib-cell">
+      <span>{formatarData(equipamento.proxima_calibracao)}</span>
+      {situacao === "vencida" || situacao === "aviso" ? (
+        <span className={`status status-${situacao}`} title={descricao}>
+          {rotuloSituacaoCalibracao[situacao]}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 export default function ItensPage() {
   const [itens, setItens] = useState<Item[]>([]);
+  const [calibracoes, setCalibracoes] = useState<EquipamentoCalibracao[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+  const [erroCalibracoes, setErroCalibracoes] = useState("");
   const [busca, setBusca] = useState("");
   const [tipo, setTipo] = useState<"todos" | Tipo>("todos");
 
@@ -41,24 +88,44 @@ export default function ItensPage() {
     async function carregar() {
       try {
         const supabase = getSupabase();
-        const { data, error } = await supabase
-          .from("itens_com_saldo")
-          .select("*")
-          .eq("ativo", true)
-          .order("nome", { ascending: true });
+        const [resultadoItens, resultadoCalibracoes] = await Promise.all([
+          supabase
+            .from("itens_com_saldo")
+            .select("*")
+            .eq("ativo", true)
+            .order("nome", { ascending: true }),
+          supabase
+            .from("equipamentos_calibracao")
+            .select("*")
+            .eq("ativo", true)
+            .order("nome", { ascending: true }),
+        ]);
 
         if (!ativo) return;
 
-        if (error) {
+        if (resultadoItens.error) {
           setErro(
-            error.code === "PGRST205" || error.code === "42P01"
+            resultadoItens.error.code === "PGRST205" ||
+              resultadoItens.error.code === "42P01"
               ? "Banco ainda não configurado. Rode o schema e os dados fictícios no SQL Editor do Supabase."
-              : `Não foi possível carregar os itens: ${error.message}`,
+              : `Não foi possível carregar os itens: ${resultadoItens.error.message}`,
           );
-          return;
+        } else {
+          setItens((resultadoItens.data ?? []) as Item[]);
         }
 
-        setItens((data ?? []) as Item[]);
+        if (resultadoCalibracoes.error) {
+          const codigo = resultadoCalibracoes.error.code;
+          setErroCalibracoes(
+            codigo === "PGRST205" || codigo === "42P01"
+              ? "Rode novamente o schema atualizado no SQL Editor do Supabase para criar a visão de calibrações."
+              : `Não foi possível carregar as calibrações: ${resultadoCalibracoes.error.message}`,
+          );
+        } else {
+          setCalibracoes(
+            (resultadoCalibracoes.data ?? []) as EquipamentoCalibracao[],
+          );
+        }
       } catch (error) {
         if (ativo) {
           setErro(
@@ -78,6 +145,14 @@ export default function ItensPage() {
     };
   }, []);
 
+  const calibracoesPorItem = useMemo(
+    () =>
+      new Map(
+        calibracoes.map((equipamento) => [equipamento.item_id, equipamento]),
+      ),
+    [calibracoes],
+  );
+
   const resumo = useMemo(() => {
     const baixos = itens.filter(
       (item) => situacaoEstoque(item) !== "ok",
@@ -85,8 +160,28 @@ export default function ItensPage() {
     const equipamentos = itens.filter(
       (item) => item.tipo === "equipamento",
     ).length;
-    return { total: itens.length, baixos, equipamentos };
-  }, [itens]);
+
+    const hoje = new Date();
+    let vencidas = 0;
+    let emAviso = 0;
+    calibracoes.forEach((equipamento) => {
+      const situacao = situacaoCalibracao(
+        equipamento.proxima_calibracao,
+        hoje,
+      );
+      if (situacao === "vencida") vencidas += 1;
+      if (situacao === "aviso") emAviso += 1;
+    });
+
+    return {
+      total: itens.length,
+      baixos,
+      equipamentos,
+      vencidas,
+      emAviso,
+      pendentes: vencidas + emAviso,
+    };
+  }, [itens, calibracoes]);
 
   const filtrados = useMemo(() => {
     const termo = normalizar(busca.trim());
@@ -139,7 +234,34 @@ export default function ItensPage() {
           </strong>
           <span className="stat-hint">com calibração controlada</span>
         </article>
+        <article
+          className={`stat-card${
+            !erroCalibracoes && resumo.pendentes > 0 ? " stat-warn" : ""
+          }`}
+        >
+          <span className="stat-label">Calibrações pendentes</span>
+          <strong className="stat-value">
+            {carregando || erroCalibracoes ? "—" : resumo.pendentes}
+          </strong>
+          <span className="stat-hint">
+            {carregando
+              ? "vencidas e em aviso de 60 dias"
+              : erroCalibracoes
+                ? "indisponível agora"
+                : `${contar(resumo.vencidas, "vencida", "vencidas")} · ${contar(
+                    resumo.emAviso,
+                    "em aviso",
+                    "em aviso",
+                  )}`}
+          </span>
+        </article>
       </section>
+
+      <PainelCalibracoes
+        equipamentos={calibracoes}
+        carregando={carregando}
+        erro={erroCalibracoes}
+      />
 
       <section className="panel">
         <div className="toolbar">
@@ -196,6 +318,7 @@ export default function ItensPage() {
                   <th className="num">Mínimo</th>
                   <th>Localização</th>
                   <th>Validade</th>
+                  <th>Calibração</th>
                   <th>Situação</th>
                   <th>Ações</th>
                 </tr>
@@ -205,6 +328,7 @@ export default function ItensPage() {
                   const saldo = Number(item.saldo);
                   const minimo = Number(item.estoque_minimo);
                   const situacao = situacaoEstoque(item);
+                  const calibracao = calibracoesPorItem.get(item.id);
 
                   return (
                     <tr key={item.id}>
@@ -229,6 +353,16 @@ export default function ItensPage() {
                       <td className="num muted">{minimo}</td>
                       <td className="muted">{item.localizacao ?? "—"}</td>
                       <td className="muted">{formatarData(item.validade)}</td>
+                      <td>
+                        {item.tipo === "equipamento" ? (
+                          <CelulaCalibracao
+                            equipamento={calibracao}
+                            indisponivel={Boolean(erroCalibracoes)}
+                          />
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
                       <td>
                         <span className={`status status-${situacao}`}>
                           {rotuloSituacao[situacao]}
