@@ -1,7 +1,7 @@
 # Especificação do MVP: Sistema de Gestão de Inventário de Laboratório de Ensino
 
 **Documento de Especificação de Requisitos e Arquitetura**  
-**Entrega:** 01/12/2026  
+**Entrega:** 08/12/2026  
 **Equipe:** Melyssa (Documentação & Apresentação), Bianca (Relatórios & Financeiro), Amea (Itens & Estoque), Ana (Entradas & Saídas), Rafaella (Calibração & Testes)
 
 ---
@@ -63,7 +63,7 @@ O escopo fechado contempla três pilares essenciais integrados a um módulo fina
    - Registro de saídas classificadas obrigatoriamente como:
      - `consumo`: utilizado em aula prática ou ensaio.
      - `perda/descarte`: quebra, contaminação ou descarte.
-   - **Regra de ouro:** o saldo é calculado dinamicamente ($\text{Saldo} = \sum \text{Entradas} - \sum \text{Saídas}$). É estritamente bloqueada qualquer saída com quantidade superior ao saldo disponível.
+   - **Regra de ouro:** o saldo é calculado dinamicamente (**Saldo = Σ Entradas − Σ Saídas**). É estritamente bloqueada qualquer saída com quantidade superior ao saldo disponível.
    - Alerta visual para itens com saldo menor ou igual ao estoque mínimo. Esse alerta vale para insumos e vidrarias; nos equipamentos, o estoque mínimo representa a disponibilidade necessária em uso, não um ponto de reposição, e saldo zero continua indicado como esgotado.
 
 3. **Manutenção e Calibração de Equipamentos:**
@@ -81,8 +81,8 @@ O escopo fechado contempla três pilares essenciais integrados a um módulo fina
 
 5. **Financeiro Simplificado:**
    - Cadastro de valor unitário médio por item.
-   - Valor Total em Estoque = $\text{Saldo Atual} \times \text{Valor Unitário}$.
-   - Custo de Consumo do Período = $\sum (\text{Quantidade Consumida} \times \text{Valor Unitário})$.
+   - Valor Total em Estoque = Saldo Atual × Valor Unitário.
+   - Custo de Consumo do Período = Σ (Quantidade Consumida × Valor Unitário).
    - *Limitação assumida no MVP:* sem histórico retroativo de tabelas de preços; se o valor unitário do item for alterado, o cálculo assume o valor vigente.
 
 ---
@@ -102,43 +102,19 @@ O sistema conta com 6 telas fundamentais validadas no rascunho de interface:
 
 ## 6. Modelo de Dados
 
-O banco de dados relacional (PostgreSQL via Supabase) organiza-se na seguinte estrutura conceitual:
+O banco de dados relacional (PostgreSQL via Supabase) segue o schema implementado em `supabase/schema.sql`. As tabelas e visões principais são:
 
-```
-+-------------------------------------------------------------+
-|                            ITEMS                            |
-+-------------------------------------------------------------+
-| id (PK, UUID)                                               |
-| nome (VARCHAR, Obrigatório)                                 |
-| tipo (ENUM: 'insumo', 'vidraria', 'equipamento')            |
-| marca (VARCHAR, Obrigatório)                                |
-| unidade (VARCHAR, Obrigatório: 'un', 'L', 'frasco', etc.)   |
-| estoque_minimo (NUMERIC, Default 0)                         |
-| validade (DATE, Opcional)                                   |
-| localizacao (VARCHAR: Armário, Bancada, Prateleira)          |
-| valor_unitario (NUMERIC(10,2), Opcional, Privado ao Admin)  |
-| codigo_patrimonio (VARCHAR, Opcional - Equipamentos)        |
-| ativo (BOOLEAN, Default TRUE)                               |
-+-------------------------------------------------------------+
-                              | 1
-                              |
-       +----------------------+----------------------+
-       | 1..n                                        | 1..n
-+---------------------------------+   +------------------------------------+
-|          MOVIMENTACOES          |   |            CALIBRACOES             |
-+---------------------------------+   +------------------------------------+
-| id (PK, UUID)                   |   | id (PK, UUID)                      |
-| item_id (FK -> ITEMS.id)        |   | item_id (FK -> ITEMS.id)           |
-| tipo (ENUM: 'entrada', 'saida') |   | tipo ('calibracao', 'manutencao')  |
-| motivo ('compra', 'consumo',    |   | data_realizada (DATE)              |
-|         'perda/descarte')       |   | periodicidade_meses (INTEGER)      |
-| quantidade (NUMERIC)            |   | proxima_data (DATE)                |
-| data_movimento (TIMESTAMP)      |   | observacao (TEXT)                  |
-| usuario_id (FK -> USERS.id)     |   | usuario_id (FK -> USERS.id)        |
-| cancelado (BOOLEAN, Def. FALSE) |   +------------------------------------+
-| motivo_cancelamento (TEXT)      |
-+---------------------------------+
-```
+| Tabela / visão | Campos principais | Regra |
+|---|---|---|
+| `perfis` | `id`, `nome`, `papel` (`admin` ou `comum`), `criado_em` | 1:1 com `auth.users`; o papel define as permissões |
+| `itens` | `id`, `nome`, `tipo` (`insumo`, `vidraria`, `equipamento`), `marca`, `unidade`, `estoque_minimo`, `validade`, `localizacao`, `codigo`, `observacao`, `ativo` | Catálogo; `codigo` guarda o patrimônio dos equipamentos; exclusão apenas lógica |
+| `itens_valores` | `item_id`, `valor_unitario`, `atualizado_em` | 1:1 com `itens`; protegida por RLS, visível apenas ao administrador |
+| `movimentacoes` | `id`, `item_id`, `tipo` (`entrada` ou `saida`), `motivo`, `quantidade`, `data`, `registrado_por`, `cancelado`, `motivo_cancelamento`, `criado_em` | O saldo é a soma das entradas menos as saídas não canceladas |
+| `manutencoes` | `id`, `item_id`, `tipo` (`calibracao`, `manutencao_preventiva`, `manutencao_corretiva`), `data_realizada`, `periodicidade_meses`, `observacao`, `criado_em` | Só equipamentos; a próxima calibração não é gravada, é calculada |
+| `itens_com_saldo` (visão) | Campos do item + `saldo` | Saldo calculado no banco, sem coluna de saldo na tabela `itens` |
+| `equipamentos_calibracao` (visão) | `ultima_calibracao`, `periodicidade_meses`, `proxima_calibracao` | Retorna a última calibração de cada equipamento e a data seguinte |
+
+> **Nota:** o valor unitário fica em `itens_valores`, separado do item, justamente para que a RLS esconda os valores de quem não é administrador. O campo `proxima_calibracao` também não é armazenado: é derivado de `data_realizada + periodicidade_meses`.
 
 ---
 
@@ -154,17 +130,20 @@ Para a apresentação prática e validação em conformidade com as diretrizes �
   1. *Estoque Baixo Ativo (5 itens):* Álcool 96% (saldo 1 / mín 4), Lugol (saldo 2 / mín 2), Azul de metileno (saldo 2 / mín 2), Soro fisiológico (saldo 6 / mín 10), Luvas M (saldo 5 / mín 5).
   2. *Calibração Vencida:* Banho-maria (vencida em 15/11/2025).
   3. *Calibração em Aviso de 60 dias:* Balança analítica (vence em 20/12/2026).
-  4. *Insumo com Validade Imediata:* Soro fisiológico (validade 28/11/2026).
-  5. *Movimentações de Teste:* 12 movimentações com saídas de aula e perdas por quebra/descarte para conferência do cálculo de consumo.
+  4. *Insumo com Validade Vencida:* Soro fisiológico (validade 28/11/2026, já vencida na data da entrega; o MVP exibe a validade, mas não emite alerta automático de vencimento).
+  5. *Movimentações de Teste:* 29 movimentações (17 de abertura e 12 de demonstração), com saídas de aula e perdas por quebra/descarte para conferência do cálculo de consumo.
+  6. *Planilha de Contingência:* os mesmos dados estão em `docs/dados/planilha-demonstracao.xlsx`, com as abas `itens`, `movimentacoes` e `manutencoes`, além da aba `resumo`.
+  7. *Valores de Referência:* estoque total de **R$ 8.500,60**; consumo de **R$ 376,90** e perdas de **R$ 43,00** entre 01/10/2026 e 30/11/2026.
+  8. *Aba de Resumo:* a planilha traz a data de entrega, as contagens (17 itens, 5 em estoque baixo, 29 movimentações e 4 manutenções) e os três totais acima.
 
 ---
 
 ## 8. Arquitetura Tecnológica e Hospedagem
 
-- **Frontend & Backend (Fullstack):** Next.js (React) com Tailwind CSS para interface responsiva e limpa.
+- **Frontend & Backend (Fullstack):** Next.js (React) com CSS próprio em `app/globals.css` para interface responsiva e limpa.
 - **Banco de Dados & Autenticação:** Supabase (PostgreSQL gerenciado com Auth nativo e Row Level Security).
 - **Hospedagem:** Vercel (Hobby/Free) conectado ao repositório GitHub.
-- **Plano de Contingência (Plano B):** Planilha estruturada em Excel (`itens`, `movimentacoes`, `manutencoes`) e gravação de vídeo prévio de demonstração para garantir a apresentação em caso de instabilidade de conexão.
+- **Plano de Contingência (Plano B):** Planilha estruturada em Excel em [`docs/dados/planilha-demonstracao.xlsx`](dados/planilha-demonstracao.xlsx) (abas `itens`, `movimentacoes`, `manutencoes` e `resumo`) e gravação de vídeo prévio de demonstração para garantir a apresentação em caso de instabilidade de conexão.
 
 ---
 
@@ -184,7 +163,7 @@ Conforme pactuado na Issue #13 de coordenação:
 
 ## 10. Limitações Declaradas do Sistema
 
-Para cumprimento estrito do cronograma até **01/12/2026**, ficam explicitamente fora do MVP:
+Para cumprimento estrito do cronograma até **08/12/2026**, ficam explicitamente fora do MVP:
 1. Emissão de pedidos de compra, cotação e integração com notas fiscais eletrônicas.
 2. Integração com sistemas acadêmicos ou patrimoniais da Universidade.
 3. Leitura automática por código de barras ou etiquetas RFID/QR code.
