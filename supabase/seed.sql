@@ -3,11 +3,6 @@
 
 begin;
 
--- Marca esta carga fictícia como confiável para a trava de saldo. O gatilho
--- ignora a validação apenas quando este marcador está ativo na transação.
--- Mesmo nome usado em schema.sql; mantenha o marcador restrito ao seed.
-select set_config('app.seed', 'true', true);
-
 -- ---------- Itens ----------
 insert into public.itens (nome, tipo, marca, unidade, estoque_minimo, validade, localizacao, codigo, observacao)
 select v.nome, v.tipo::public.tipo_item, v.marca, v.unidade, v.estoque_minimo::numeric,
@@ -71,84 +66,96 @@ where i.id = m.item_id
   and m.quantidade = 1;
 
 -- ---------- Movimentações (abertura + 12 movimentos) ----------
--- Uma única lista alimenta o insert e o preenchimento de autores. O autor é
--- resolvido pela conta de demonstração correspondente, não pelo motivo.
-create temporary table seed_movimentos (
-  nome text,
-  tipo text,
-  motivo text,
-  quantidade numeric,
-  data date,
-  quem text,
-  autor uuid
-) on commit drop;
+-- A carga roda em um único bloco porque o SQL Editor do Supabase pode
+-- executar cada comando em uma conexão diferente. Assim a tabela temporária
+-- e o marcador de seed valem para toda a carga de movimentos.
+do $$
+begin
+  -- O gatilho de saldo ignora a validação apenas quando este marcador está
+  -- ativo na mesma transação. Mesmo nome usado em schema.sql.
+  perform set_config('app.seed', 'true', true);
 
-insert into seed_movimentos (nome, tipo, motivo, quantidade, data, quem)
-values
-  ('Álcool etílico 70%', 'entrada', 'abertura', 8, '2026-10-01', 'admin.demo'),
-  ('Álcool etílico 96%', 'entrada', 'abertura', 2, '2026-10-01', 'admin.demo'),
-  ('Lugol', 'entrada', 'abertura', 5, '2026-10-01', 'admin.demo'),
-  ('Azul de metileno 1%', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
-  ('Soro fisiológico 0,9% 500 mL', 'entrada', 'abertura', 4, '2026-10-01', 'admin.demo'),
-  ('Lâmina para microscopia', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
-  ('Lamínula 24x24', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
-  ('Hematoxilina', 'entrada', 'abertura', 2, '2026-10-01', 'admin.demo'),
-  ('Luvas de procedimento M', 'entrada', 'abertura', 7, '2026-10-01', 'admin.demo'),
-  ('Béquer 250 mL', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
-  ('Proveta 100 mL', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
-  ('Erlenmeyer 500 mL', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
-  ('Pipeta volumétrica 10 mL', 'entrada', 'abertura', 6, '2026-10-01', 'admin.demo'),
-  ('Microscópio binocular', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
-  ('Balança analítica', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
-  ('Banho-maria', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
-  ('pHmetro de bancada', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
-  ('Álcool etílico 70%', 'entrada', 'compra', 10, '2026-10-27', 'admin.demo'),
-  ('Álcool etílico 70%', 'saida', 'consumo', 2, '2026-10-29', 'usuario.demo1'),
-  ('Lâmina para microscopia', 'entrada', 'compra', 5, '2026-11-02', 'admin.demo'),
-  ('Lâmina para microscopia', 'saida', 'consumo', 2, '2026-11-04', 'usuario.demo2'),
-  ('Lugol', 'saida', 'consumo', 3, '2026-11-05', 'usuario.demo1'),
-  ('Soro fisiológico 0,9% 500 mL', 'entrada', 'compra', 12, '2026-11-08', 'admin.demo'),
-  ('Soro fisiológico 0,9% 500 mL', 'saida', 'consumo', 10, '2026-11-10', 'usuario.demo2'),
-  ('Luvas de procedimento M', 'saida', 'consumo', 2, '2026-11-12', 'usuario.demo1'),
-  ('Álcool etílico 96%', 'saida', 'perda/descarte', 1, '2026-11-14', 'usuario.demo2'),
-  ('Azul de metileno 1%', 'saida', 'consumo', 1, '2026-11-18', 'usuario.demo1'),
-  ('Béquer 250 mL', 'entrada', 'compra', 6, '2026-11-20', 'admin.demo'),
-  ('Béquer 250 mL', 'saida', 'perda/descarte', 1, '2026-11-24', 'usuario.demo2');
+  -- Uma única lista alimenta o insert e o preenchimento de autores. O autor é
+  -- resolvido pela conta de demonstração correspondente, não pelo motivo.
+  create temporary table seed_movimentos (
+    nome text,
+    tipo text,
+    motivo text,
+    quantidade numeric,
+    data date,
+    quem text,
+    autor uuid
+  ) on commit drop;
 
-update seed_movimentos v
-set autor = u.id
-from auth.users u
-where u.email = case v.quem
-  when 'admin.demo' then 'admin@example.com'
-  when 'usuario.demo1' then 'usuario@example.com'
-  when 'usuario.demo2' then 'usuario@example.com'
-  else null
-end;
+  insert into seed_movimentos (nome, tipo, motivo, quantidade, data, quem)
+  values
+    ('Álcool etílico 70%', 'entrada', 'abertura', 8, '2026-10-01', 'admin.demo'),
+    ('Álcool etílico 96%', 'entrada', 'abertura', 2, '2026-10-01', 'admin.demo'),
+    ('Lugol', 'entrada', 'abertura', 5, '2026-10-01', 'admin.demo'),
+    ('Azul de metileno 1%', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
+    ('Soro fisiológico 0,9% 500 mL', 'entrada', 'abertura', 4, '2026-10-01', 'admin.demo'),
+    ('Lâmina para microscopia', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
+    ('Lamínula 24x24', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
+    ('Hematoxilina', 'entrada', 'abertura', 2, '2026-10-01', 'admin.demo'),
+    ('Luvas de procedimento M', 'entrada', 'abertura', 7, '2026-10-01', 'admin.demo'),
+    ('Béquer 250 mL', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
+    ('Proveta 100 mL', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
+    ('Erlenmeyer 500 mL', 'entrada', 'abertura', 3, '2026-10-01', 'admin.demo'),
+    ('Pipeta volumétrica 10 mL', 'entrada', 'abertura', 6, '2026-10-01', 'admin.demo'),
+    ('Microscópio binocular', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
+    ('Balança analítica', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
+    ('Banho-maria', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
+    ('pHmetro de bancada', 'entrada', 'abertura', 1, '2026-10-01', 'admin.demo'),
+    ('Álcool etílico 70%', 'entrada', 'compra', 10, '2026-10-27', 'admin.demo'),
+    ('Álcool etílico 70%', 'saida', 'consumo', 2, '2026-10-29', 'usuario.demo1'),
+    ('Lâmina para microscopia', 'entrada', 'compra', 5, '2026-11-02', 'admin.demo'),
+    ('Lâmina para microscopia', 'saida', 'consumo', 2, '2026-11-04', 'usuario.demo2'),
+    ('Lugol', 'saida', 'consumo', 3, '2026-11-05', 'usuario.demo1'),
+    ('Soro fisiológico 0,9% 500 mL', 'entrada', 'compra', 12, '2026-11-08', 'admin.demo'),
+    ('Soro fisiológico 0,9% 500 mL', 'saida', 'consumo', 10, '2026-11-10', 'usuario.demo2'),
+    ('Luvas de procedimento M', 'saida', 'consumo', 2, '2026-11-12', 'usuario.demo1'),
+    ('Álcool etílico 96%', 'saida', 'perda/descarte', 1, '2026-11-14', 'usuario.demo2'),
+    ('Azul de metileno 1%', 'saida', 'consumo', 1, '2026-11-18', 'usuario.demo1'),
+    ('Béquer 250 mL', 'entrada', 'compra', 6, '2026-11-20', 'admin.demo'),
+    ('Béquer 250 mL', 'saida', 'perda/descarte', 1, '2026-11-24', 'usuario.demo2');
 
-insert into public.movimentacoes (item_id, tipo, motivo, quantidade, data, registrado_por)
-select i.id, v.tipo, v.motivo, v.quantidade, v.data, v.autor
-from seed_movimentos v
-join public.itens i on i.nome = v.nome
-where not exists (
-  select 1 from public.movimentacoes m
-  where m.item_id = i.id and m.tipo = v.tipo and m.motivo = v.motivo
-    and m.quantidade = v.quantidade and m.data = v.data
-);
+  update seed_movimentos v
+  set autor = u.id
+  from auth.users u
+  where u.email = case v.quem
+    when 'admin.demo' then 'admin@example.com'
+    when 'usuario.demo1' then 'usuario@example.com'
+    when 'usuario.demo2' then 'usuario@example.com'
+    else null
+  end;
 
--- Se as contas ainda não existiam na primeira carga, o insert gravou
--- registrado_por nulo. Este update preenche o autor quando as contas
--- passarem a existir, casando a linha do seed pelo mesmo conjunto de campos.
-update public.movimentacoes m
-set registrado_por = v.autor
-from seed_movimentos v
-join public.itens i on i.nome = v.nome
-where m.item_id = i.id
-  and m.tipo = v.tipo
-  and m.motivo = v.motivo
-  and m.quantidade = v.quantidade
-  and m.data = v.data
-  and m.registrado_por is null
-  and v.autor is not null;
+  insert into public.movimentacoes (item_id, tipo, motivo, quantidade, data, registrado_por)
+  select i.id, v.tipo, v.motivo, v.quantidade, v.data, v.autor
+  from seed_movimentos v
+  join public.itens i on i.nome = v.nome
+  where not exists (
+    select 1 from public.movimentacoes m
+    where m.item_id = i.id and m.tipo = v.tipo and m.motivo = v.motivo
+      and m.quantidade = v.quantidade and m.data = v.data
+  );
+
+  -- Se as contas ainda não existiam na primeira carga, o insert gravou
+  -- registrado_por nulo. Este update preenche o autor quando as contas
+  -- passarem a existir, casando a linha do seed pelo mesmo conjunto de campos.
+  update public.movimentacoes m
+  set registrado_por = v.autor
+  from seed_movimentos v
+  join public.itens i on i.nome = v.nome
+  where m.item_id = i.id
+    and m.tipo = v.tipo
+    and m.motivo = v.motivo
+    and m.quantidade = v.quantidade
+    and m.data = v.data
+    and m.registrado_por is null
+    and v.autor is not null;
+
+  perform set_config('app.seed', 'false', true);
+end $$;
 
 -- ---------- Calibrações e manutenções ----------
 insert into public.manutencoes (item_id, tipo, data_realizada, periodicidade_meses, observacao)
