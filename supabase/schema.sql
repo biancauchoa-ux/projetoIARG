@@ -27,10 +27,12 @@ security definer
 set search_path = public
 as $$
 begin
+  -- Usa apenas o nome de exibição informado nos metadados. Nunca usa o
+  -- e-mail como nome: ele seria exibido no histórico de outras pessoas.
   insert into public.perfis (id, nome, papel)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data ->> 'nome', new.email),
+    nullif(trim(new.raw_user_meta_data ->> 'nome'), ''),
     'comum'
   )
   on conflict (id) do nothing;
@@ -44,9 +46,25 @@ for each row execute function public.criar_perfil();
 
 -- Cria perfil para usuários que já existiam antes do esquema.
 insert into public.perfis (id, nome, papel)
-select u.id, u.email, 'comum'
+select u.id, nullif(trim(u.raw_user_meta_data ->> 'nome'), ''), 'comum'
 from auth.users u
 on conflict (id) do nothing;
+
+-- Bases antigas gravavam o e-mail como nome de exibição. Limpa esses
+-- valores para o histórico não expor dado pessoal.
+update public.perfis p
+set nome = null
+from auth.users u
+where u.id = p.id and p.nome = u.email;
+
+-- Preenche o nome de exibição a partir dos metadados para contas que já
+-- existiam. Útil ao reaplicar o esquema depois de ajustar o perfil no painel.
+update public.perfis p
+set nome = nullif(trim(u.raw_user_meta_data ->> 'nome'), '')
+from auth.users u
+where u.id = p.id
+  and p.nome is null
+  and nullif(trim(u.raw_user_meta_data ->> 'nome'), '') is not null;
 
 -- Promove a conta de demonstração do administrador.
 -- Rode novamente depois de criar admin@example.com no painel Authentication > Users.
@@ -131,6 +149,183 @@ create index if not exists movimentacoes_item_idx
   on public.movimentacoes (item_id);
 create index if not exists movimentacoes_data_idx
   on public.movimentacoes (data);
+
+-- Motivo precisa combinar com o tipo do movimento.
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'movimentacoes_motivo_check'
+      and conrelid = 'public.movimentacoes'::regclass
+  ) then
+    alter table public.movimentacoes
+      add constraint movimentacoes_motivo_check check (
+        (tipo = 'entrada' and motivo in ('compra', 'abertura'))
+        or (tipo = 'saida' and motivo in ('consumo', 'perda/descarte'))
+      ) not valid;
+  end if;
+end $$;
+
+-- Mantém a regra de ouro do projeto no banco: nenhum movimento pode deixar
+-- o saldo de um item negativo. Vale para inclusão e para alteração
+-- (cancelamento, reativação, correção de quantidade, troca de item ou tipo).
+-- A função roda como dona do esquema para travar a linha do item e somar
+-- todos os movimentos, sem depender das permissões de quem grava.
+create or replace function public.validar_movimentacao()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_saldo numeric;
+  v_item_id uuid;
+  v_ignorar uuid;
+begin
+  -- A carga inicial (seed) marca a sessão explicitamente. Qualquer outra
+  -- escrita, inclusive pela chave service_role, passa pela validação.
+  -- O seed.sql ativa este mesmo marcador com
+  -- set_config('app.seed', 'true', true) dentro da transação.
+  if coalesce(current_setting('app.seed', true), '') = 'true' then
+    return new;
+  end if;
+
+  -- O autor é imutável: cancelar ou corrigir não pode reescrever quem
+  -- registrou o movimento.
+  if tg_op = 'UPDATE' and new.registrado_por is distinct from old.registrado_por then
+    raise exception
+      'O autor do movimento não pode ser alterado.'
+      using errcode = '23514';
+  end if;
+
+  -- A data do movimento e o carimbo de criação também são imutáveis.
+  if tg_op = 'UPDATE'
+     and (
+       new.data is distinct from old.data
+       or new.criado_em is distinct from old.criado_em
+     ) then
+    raise exception
+      'A data do movimento não pode ser alterada.'
+      using errcode = '23514';
+  end if;
+
+  -- No UPDATE, a versão antiga da linha é substituída pela nova e não pode
+  -- entrar na soma.
+  if tg_op = 'UPDATE' then
+    v_ignorar := old.id;
+  else
+    v_ignorar := null;
+  end if;
+
+  -- Trava, em ordem fixa, os itens afetados (o novo e, se mudou, o antigo)
+  -- para dois movimentos simultâneos não calcularem o saldo com dados
+  -- defasados.
+  if tg_op = 'UPDATE' then
+    for v_item_id in
+      select distinct candidato
+      from unnest(array[old.item_id, new.item_id]) as candidato
+      where candidato is not null
+      order by candidato
+    loop
+      perform 1 from public.itens where id = v_item_id for update;
+    end loop;
+  else
+    perform 1 from public.itens where id = new.item_id for update;
+  end if;
+
+  -- Saldo do item de destino sem a linha atual, já aplicando a nova versão.
+  select coalesce(
+    sum(
+      case
+        when m.tipo = 'entrada' then m.quantidade
+        else -m.quantidade
+      end
+    ),
+    0
+  )
+  into v_saldo
+  from public.movimentacoes m
+  where m.item_id = new.item_id
+    and m.cancelado = false
+    and (v_ignorar is null or m.id <> v_ignorar);
+
+  if not new.cancelado then
+    v_saldo := v_saldo + case
+      when new.tipo = 'entrada' then new.quantidade
+      else -new.quantidade
+    end;
+  end if;
+
+  if v_saldo < 0 then
+    raise exception
+      'O movimento deixaria o saldo do item negativo (%).',
+      v_saldo
+      using errcode = '23514';
+  end if;
+
+  -- Se o movimento mudou de item, o item de origem também precisa continuar
+  -- com saldo não negativo.
+  if tg_op = 'UPDATE' and old.item_id <> new.item_id then
+    select coalesce(
+      sum(
+        case
+          when m.tipo = 'entrada' then m.quantidade
+          else -m.quantidade
+        end
+      ),
+      0
+    )
+    into v_saldo
+    from public.movimentacoes m
+    where m.item_id = old.item_id
+      and m.cancelado = false
+      and m.id <> old.id;
+
+    if v_saldo < 0 then
+      raise exception
+        'A alteração deixaria o item anterior com saldo negativo (%).',
+        v_saldo
+        using errcode = '23514';
+    end if;
+  end if;
+
+  return new;
+end $$;
+
+drop trigger if exists antes_de_registrar_saida on public.movimentacoes;
+drop trigger if exists antes_de_registrar_movimentacao on public.movimentacoes;
+create trigger antes_de_registrar_movimentacao
+before insert or update on public.movimentacoes
+for each row execute function public.validar_movimentacao();
+
+-- Remove a função antiga, que só validava inclusões, ao reaplicar o esquema.
+drop function if exists public.validar_saida();
+
+-- Remove a versão antiga, que aceitava qualquer lista de UUIDs, ao
+-- reaplicar o esquema.
+drop function if exists public.nomes_usuarios(uuid[]);
+
+-- Devolve apenas o nome de exibição de quem registrou movimentos do item.
+-- O escopo é o próprio histórico que o usuário autenticado já pode ler, e o
+-- e-mail nunca é usado como nome. Fica depois da tabela de movimentações
+-- porque o corpo da função é validado na criação.
+create or replace function public.nomes_usuarios(p_item_id uuid)
+returns table (id uuid, nome text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.id, nullif(trim(p.nome), '')
+  from public.perfis p
+  where exists (
+    select 1
+    from public.movimentacoes m
+    where m.registrado_por = p.id
+      and m.item_id = p_item_id
+  );
+$$;
 
 -- ---------- Calibração e manutenção ----------
 
@@ -275,12 +470,13 @@ create policy "movimentacoes: leitura autenticada"
   on public.movimentacoes for select to authenticated
   using (true);
 
--- Administrador registra entradas; o operador registra apenas saídas em seu nome.
+-- Administrador registra entradas em seu próprio nome; o operador registra
+-- apenas saídas em seu nome.
 drop policy if exists "movimentacoes: insercao autenticada" on public.movimentacoes;
 drop policy if exists "movimentacoes: admin insere" on public.movimentacoes;
 create policy "movimentacoes: admin insere"
   on public.movimentacoes for insert to authenticated
-  with check (public.e_admin());
+  with check (public.e_admin() and registrado_por = auth.uid());
 
 drop policy if exists "movimentacoes: operador registra saida" on public.movimentacoes;
 create policy "movimentacoes: operador registra saida"
@@ -321,3 +517,6 @@ grant select, update on public.perfis to authenticated;
 grant select on public.itens_com_saldo to authenticated;
 grant select on public.equipamentos_calibracao to authenticated;
 grant execute on function public.e_admin() to authenticated;
+revoke all on function public.validar_movimentacao() from public;
+revoke all on function public.nomes_usuarios(uuid) from public;
+grant execute on function public.nomes_usuarios(uuid) to authenticated;

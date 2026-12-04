@@ -1,17 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { getSupabase } from "@/lib/supabase/client";
 import {
   diasAteProxima,
-  formatarData,
   rotuloSituacaoCalibracao,
   situacaoCalibracao,
   type EquipamentoCalibracao,
 } from "@/lib/calibracao";
+import {
+  formatarData,
+  normalizar,
+  rotuloSituacao,
+  rotuloTipo,
+  situacaoEstoque,
+  type ItemTipo,
+} from "@/lib/estoque";
 import PainelCalibracoes from "./painel-calibracoes";
 
-type Tipo = "insumo" | "vidraria" | "equipamento";
+type Tipo = ItemTipo;
 
 type Item = {
   id: string;
@@ -25,37 +33,6 @@ type Item = {
   codigo: string | null;
   ativo: boolean;
   saldo: number | string;
-};
-
-const rotuloTipo: Record<Tipo, string> = {
-  insumo: "Insumo",
-  vidraria: "Vidraria",
-  equipamento: "Equipamento",
-};
-
-function normalizar(texto: string) {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-type SituacaoEstoque = "ok" | "baixo" | "esgotado";
-
-function situacaoEstoque(item: Item): SituacaoEstoque {
-  const saldo = Number(item.saldo);
-  const minimo = Number(item.estoque_minimo);
-  if (saldo <= 0) return "esgotado";
-  // Equipamentos não entram no alerta de reposição: o mínimo deles
-  // representa a disponibilidade necessária em uso, não um ponto de compra.
-  if (item.tipo !== "equipamento" && saldo <= minimo) return "baixo";
-  return "ok";
-}
-
-const rotuloSituacao: Record<SituacaoEstoque, string> = {
-  ok: "Em dia",
-  baixo: "Estoque baixo",
-  esgotado: "Esgotado",
 };
 
 function contar(valor: number, singular: string, plural: string) {
@@ -343,6 +320,7 @@ export default function ItensPage() {
                   <th>Validade</th>
                   <th>Calibração</th>
                   <th>Situação</th>
+                  <th>Ações</th>
                 </tr>
               </thead>
               <tbody>
@@ -355,11 +333,13 @@ export default function ItensPage() {
                   return (
                     <tr key={item.id}>
                       <td>
-                        <div className="item-name">{item.nome}</div>
-                        <div className="item-meta">
-                          {item.marca}
-                          {item.codigo ? ` · ${item.codigo}` : ""}
-                        </div>
+                        <Link className="item-link" href={`/itens/${item.id}`}>
+                          <div className="item-name">{item.nome}</div>
+                          <div className="item-meta">
+                            {item.marca}
+                            {item.codigo ? ` · ${item.codigo}` : ""}
+                          </div>
+                        </Link>
                       </td>
                       <td>
                         <span className={`tipo tipo-${item.tipo}`}>
@@ -387,6 +367,11 @@ export default function ItensPage() {
                         <span className={`status status-${situacao}`}>
                           {rotuloSituacao[situacao]}
                         </span>
+                      </td>
+                      <td>
+                        <Link className="link-ficha" href={`/itens/${item.id}`}>
+                          Abrir ficha
+                        </Link>
                       </td>
                     </tr>
                   );
