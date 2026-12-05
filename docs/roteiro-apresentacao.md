@@ -34,7 +34,6 @@
 - [ ] Testar o login das duas contas: `admin@example.com` (administrador) e `usuario@example.com` (usuário comum). As senhas ficam combinadas com o grupo e não aparecem no repositório.
 - [ ] Confirmar que o cadastro público está desligado no Supabase.
 - [ ] Deixar a planilha [`docs/dados/planilha-demonstracao.xlsx`](dados/planilha-demonstracao.xlsx) aberta em outra janela.
-- [ ] Deixar o vídeo de garantia baixado no computador da apresentação.
 - [ ] Testar internet e ter um celular com hotspot como reserva.
 - [ ] Fechar notificações, deixar o navegador em 110% de zoom e esconder abas do Supabase e do SQL Editor.
 - [ ] Não mostrar senhas na tela: o campo de senha já aparece mascarado.
@@ -152,7 +151,7 @@ Enquanto fala, entrar com a conta `admin@example.com` e ir para **Itens**.
 
 **Fala:**
 
-> “Resumindo: o app controla itens e saldos, registra entradas e saídas com bloqueio de saldo negativo, avisa calibrações com 60 dias de antecedência e gera relatórios de estoque, consumo e perdas, com valores só para o administrador. O que fica fora do MVP: nota fiscal, código de barras, notificação por e-mail, histórico de preços e auditoria campo a campo. Reforçando: é uma ferramenta didática, **não é ferramenta clínica validada**, e usamos somente dados fictícios. Temos também o documento em PDF, a planilha de contingência e o vídeo de garantia. Obrigada; ficamos à disposição para perguntas.”
+> “Resumindo: o app controla itens e saldos, registra entradas e saídas com bloqueio de saldo negativo, avisa calibrações com 60 dias de antecedência e gera relatórios de estoque, consumo e perdas, com valores só para o administrador. O que fica fora do MVP: nota fiscal, código de barras, notificação por e-mail, histórico de preços e auditoria campo a campo. Reforçando: é uma ferramenta didática, **não é ferramenta clínica validada**, e usamos somente dados fictícios. Temos também o documento em PDF e a planilha de contingência. Obrigada; ficamos à disposição para perguntas.”
 
 ---
 
@@ -185,8 +184,8 @@ O saldo é calculado pelas movimentações, e a ficha bloqueia a saída acima do
 **“Por que o consumo mostra perdas separadas?”**  
 Porque perda ou descarte não é consumo de aula. Separar ajuda a enxergar desperdício e a planejar a reposição.
 
-**“Por que a planilha e o vídeo?”**  
-São o plano B. Se a internet ou o Supabase falharem no dia, a planilha mostra os dados e o vídeo mostra o app funcionando.
+**“Por que a planilha de contingência?”**  
+Ela é o plano B. Se a internet ou o Supabase falharem no dia, a planilha mostra os mesmos itens, movimentações, manutenções e resumos financeiros sem depender do sistema no ar.
 
 **“O que ficou de fora?”**  
 Nota fiscal e compras, código de barras, notificação por e-mail ou WhatsApp, histórico de preço e auditoria detalhada. Também não há alerta automático de validade de reagente; a validade aparece na lista, mas o alerta de vencimento não está no MVP. O soro fisiológico, por exemplo, está com validade 28/11/2026, já vencida na data da entrega.
@@ -195,29 +194,17 @@ Nota fiscal e compras, código de barras, notificação por e-mail ou WhatsApp, 
 
 ## 6. Plano B
 
-1. **Se o app não abrir:** abrir a planilha `docs/dados/planilha-demonstracao.xlsx` e percorrer as abas `itens`, `movimentacoes`, `manutencoes` e `resumo`, explicando o mesmo fluxo. A aba `itens` já tem a coluna **Situação do estoque** com a mesma regra do app (5 itens em estoque baixo).
-2. **Se o login ou o banco falharem:** reproduzir o vídeo de garantia e continuar a fala.
-3. **Se a internet cair:** usar o hotspot do celular; se ainda assim não funcionar, ir para a planilha e o vídeo.
+1. **Se o site publicado não abrir:** rodar o aplicativo localmente (`http://localhost:3000`) conectado ao Supabase ou abrir a planilha `docs/dados/planilha-demonstracao.xlsx` e percorrer as abas `itens`, `movimentacoes`, `manutencoes` e `resumo`, explicando o mesmo fluxo. A aba `itens` já tem a coluna **Situação do estoque** com a mesma regra do app (5 itens em estoque baixo).
+2. **Se o login ou o banco falharem:** seguir a apresentação usando a planilha `docs/dados/planilha-demonstracao.xlsx` e o documento em PDF.
+3. **Se a internet cair:** usar o hotspot do celular; se ainda assim não funcionar, seguir pela planilha.
 4. **Se a impressora não estiver disponível:** mostrar a tela de relatório e dizer que a impressão é feita pelo navegador; não é necessário imprimir no dia.
 5. **Regra de ouro:** não inventar números nem mostrar dados diferentes dos fictícios.
 
 ---
 
-## 7. Vídeo de garantia
-
-- **Duração:** 6 a 8 minutos.
-- **Quando gravar:** até 07/12/2026, depois que o app estiver estável e o schema atualizado estiver rodando.
-- **Conteúdo:** seguir a mesma ordem deste roteiro, com narração simples ou legendas.
-- **Cuidados:** gravar em 1080p, testar o microfone, mostrar apenas dados fictícios e não exibir senhas.
-- **Arquivo:** salvar como `video-garantia-inventario.mp4` no drive da equipe. **Não versionar o vídeo no Git**, porque é um arquivo grande.
-- **Teste:** assistir ao vídeo no computador que será usado na apresentação, sem depender da internet.
-- **Saldo após a gravação:** se o vídeo for gravado no mesmo banco da apresentação, a saída mostrada no vídeo altera o saldo. Por isso a fala usa “cerca de” para o valor total e não fixa o saldo da ficha; no dia, use os números que estiverem na tela.
-
----
-
-## 8. Estrutura sugerida dos slides (se a disciplina pedir)
+## 7. Estrutura sugerida dos slides (se a disciplina pedir)
 
 1. **Problema e escopo:** o que o laboratório precisa e o que o MVP entrega.
 2. **Demonstração:** slide curto apenas para anunciar a demo ao vivo.
 3. **Regras e limitações:** saldo calculado, perfis, 60 dias de calibração, aviso de que não é ferramenta clínica validada.
-4. **Fechamento:** divisão do grupo, dados fictícios, planilha e vídeo como plano B.
+4. **Fechamento:** divisão do grupo, dados fictícios e planilha como plano B.

@@ -143,7 +143,7 @@ Para a apresentação prática e validação em conformidade com as diretrizes �
 - **Frontend & Backend (Fullstack):** Next.js (React) com CSS próprio em `app/globals.css` para interface responsiva e limpa.
 - **Banco de Dados & Autenticação:** Supabase (PostgreSQL gerenciado com Auth nativo e Row Level Security).
 - **Hospedagem:** Vercel (Hobby/Free) conectado ao repositório GitHub.
-- **Plano de Contingência (Plano B):** Planilha estruturada em Excel em [`docs/dados/planilha-demonstracao.xlsx`](dados/planilha-demonstracao.xlsx) (abas `itens`, `movimentacoes`, `manutencoes` e `resumo`) e gravação de vídeo prévio de demonstração para garantir a apresentação em caso de instabilidade de conexão.
+- **Plano de Contingência (Plano B):** Planilha estruturada em Excel em [`docs/dados/planilha-demonstracao.xlsx`](dados/planilha-demonstracao.xlsx) (abas `itens`, `movimentacoes`, `manutencoes` e `resumo`) para garantir a apresentação dos dados em caso de instabilidade de conexão.
 
 ---
 
